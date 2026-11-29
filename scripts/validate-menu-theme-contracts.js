@@ -1,0 +1,135 @@
+// @ts-check
+
+import assert from "node:assert/strict";
+import {
+  assertMenuTheme,
+  isMenuTheme,
+  menuArtKinds,
+  menuDesignFrame,
+  menuPlacementProblems,
+  menuTargetNames,
+  menuTargetRoles,
+  menuThemeProblems,
+  menuThemeSchema,
+  menuThemeVersion
+} from "../src/index.js";
+import * as subpath from "../src/menu-theme-contracts.js";
+
+const noop = () => undefined;
+/** @param {number} k */
+const ease = (k) => k;
+const visual = () => ({ build: noop, update: noop, setContent: noop });
+
+/** A minimal theme that satisfies the contract (functions are stubs). */
+function makeTheme() {
+  return {
+    schema: menuThemeSchema,
+    version: menuThemeVersion,
+    id: "test-theme",
+    name: "Test theme",
+    themeVersion: "0.0.1",
+    palette: { ink: "#0B4566", accent: "#FFD978" },
+    typeface: "Test Sans",
+    view: { eyeHeight: 1.5, horizonY: 470, clearColor: "#8DBDE6", farClip: 600 },
+    motion: {
+      hide: { duration: 0.42, ease },
+      show: { duration: 0.62, ease },
+      showDelay: 0.5,
+      hideStagger: 0.05,
+      showStagger: 0.06,
+      glide: { delay: 0.38, duration: 0.85 },
+      swap: { out: 0.24, in: 0.4 }
+    },
+    load: async () => undefined,
+    backdrop: noop,
+    art: { info: noop, recommendation: noop, song: noop, label: noop, action: noop },
+    targets: {
+      hero: visual(),
+      recommendation: visual(),
+      songItem: visual(),
+      secondary: visual(),
+      primaryAction: { ...visual(), select: noop }
+    },
+    wrist: { build: noop, update: noop },
+    update: noop,
+    warmUp: noop
+  };
+}
+
+// Constants
+assert.equal(menuThemeSchema, "aerobeat/menu_theme");
+assert.equal(menuThemeVersion, 1);
+assert.deepEqual(menuDesignFrame, { width: 1600, height: 1000, fovDegrees: 40 });
+assert.deepEqual([...menuTargetRoles], ["hero", "recommendation", "songItem", "secondary", "primaryAction"]);
+assert.deepEqual(Object.keys(menuTargetNames), [...menuTargetRoles], "every role names its targets");
+assert.equal(Object.values(menuTargetNames).flat().length, 12, "the menu has twelve targets");
+assert.ok(Object.values(menuTargetNames).flat().includes("hero"), "capture tools require a target named hero");
+assert.deepEqual([...menuArtKinds], ["info", "recommendation", "song", "label", "action"]);
+for (const frozen of [menuDesignFrame, menuTargetRoles, menuTargetNames, menuTargetNames.hero, menuArtKinds]) {
+  assert.equal(Object.isFrozen(frozen), true);
+}
+assert.equal(subpath.isMenuTheme, isMenuTheme, "the subpath export and the root export are the same module");
+
+// A valid theme passes with no problems
+assert.deepEqual(menuThemeProblems(makeTheme()), []);
+assert.equal(isMenuTheme(makeTheme()), true);
+const valid = makeTheme();
+assert.equal(assertMenuTheme(valid), valid);
+
+// Every problem is reported at once
+/**
+ * @param {(theme: Record<string, unknown> & ReturnType<typeof makeTheme>) => void} mutate
+ * @param {string} expected substring of one problem
+ */
+function rejects(mutate, expected) {
+  const theme = makeTheme();
+  mutate(/** @type {Record<string, unknown> & ReturnType<typeof makeTheme>} */ (theme));
+  const problems = menuThemeProblems(theme);
+  assert.ok(problems.some((p) => p.includes(expected)), `expected a problem containing "${expected}", got ${JSON.stringify(problems)}`);
+  assert.equal(isMenuTheme(theme), false);
+  assert.throws(() => assertMenuTheme(theme), (error) => error instanceof TypeError && error.message.includes(expected));
+}
+
+assert.deepEqual(menuThemeProblems(null), ["theme must be an object"]);
+assert.deepEqual(menuThemeProblems([]), ["theme must be an object"]);
+rejects((t) => { t.schema = "aerobeat/theme_descriptor"; }, "schema");
+rejects((t) => { t.version = 2; }, "version");
+rejects((t) => { t.id = "Helvetica Aqua"; }, "id must be kebab-case");
+rejects((t) => { t.name = ""; }, "name");
+rejects((t) => { t.extra = true; }, "unknown key extra");
+rejects((t) => { t.palette = { ink: "#0b4566", accent: "red" }; }, "palette.accent must be #RRGGBB");
+rejects((t) => { t.palette = {}; }, "at least one colour");
+rejects((t) => { t.view = { ...t.view, horizonY: 1000 }; }, "view.horizonY");
+rejects((t) => { t.view = { ...t.view, eyeHeight: 0 }; }, "view.eyeHeight");
+rejects((t) => { t.view = { ...t.view, farClip: Number.NaN }; }, "view.farClip");
+rejects((t) => { t.view = { ...t.view, clearColor: "#FFF" }; }, "view.clearColor");
+rejects((t) => { t.motion = { ...t.motion, show: { duration: 0, ease } }; }, "motion.show");
+rejects((t) => { t.motion = { ...t.motion, hide: { duration: 1, ease: 1 } }; }, "motion.hide");
+rejects((t) => { t.motion = { ...t.motion, showStagger: -1 }; }, "motion.showStagger");
+rejects((t) => { t.motion = { ...t.motion, glide: { delay: 0, duration: 0 } }; }, "motion.glide");
+rejects((t) => { t.motion = { ...t.motion, swap: { out: 0.2 } }; }, "motion.swap");
+rejects((t) => { t.load = null; }, "load must be a function");
+rejects((t) => { t.warmUp = undefined; }, "warmUp must be a function");
+rejects((t) => { t.art = { ...t.art, song: "song" }; }, "art.song");
+rejects((t) => { t.targets = { ...t.targets, songItem: undefined }; }, "targets.songItem is required");
+rejects((t) => { t.targets = { ...t.targets, hero: { build: noop, update: noop } }; }, "targets.hero.setContent");
+rejects((t) => { t.targets = { ...t.targets, hero: { ...visual(), select: 3 } }; }, "targets.hero.select");
+rejects((t) => { t.targets = { ...t.targets, dome: visual() }; }, "targets.dome is not a target role");
+rejects((t) => { t.wrist = { build: noop }; }, "wrist");
+{
+  const theme = makeTheme();
+  Object.assign(theme, { id: "Bad", typeface: "" });
+  assert.equal(menuThemeProblems(theme).length, 2, "problems accumulate instead of stopping at the first");
+}
+
+// Target placement returned by a visual's build()
+assert.deepEqual(menuPlacementProblems({ depth: 6.2, position: [928, 380], hit: { width: 200, height: 200 } }, false), []);
+assert.deepEqual(menuPlacementProblems({ depth: 6.2, position: [470, 430], center: [800, 430], hit: { width: 500, height: 437, y: -12.5 } }, true), []);
+assert.ok(menuPlacementProblems({ depth: 6.2, position: [470, 430], hit: { width: 500, height: 437 } }, true).some((p) => p.includes("center")));
+assert.ok(menuPlacementProblems({ depth: 0, position: [0, 0], hit: { width: 1, height: 1 } }, false).some((p) => p.includes("depth")));
+assert.ok(menuPlacementProblems({ depth: 1, position: [0], hit: { width: 1, height: 1 } }, false).some((p) => p.includes("position")));
+assert.ok(menuPlacementProblems({ depth: 1, position: [0, 0], hit: { width: 0, height: 1 } }, false).some((p) => p.includes("hit")));
+assert.ok(menuPlacementProblems({ depth: 1, position: [0, 0], hit: { width: 1, height: 1, x: "1" } }, false).some((p) => p.includes("hit")));
+assert.deepEqual(menuPlacementProblems(null, false), ["placement must be an object"]);
+
+console.log("Menu theme contract validation passed.");
