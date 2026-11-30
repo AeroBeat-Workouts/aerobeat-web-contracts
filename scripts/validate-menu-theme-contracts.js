@@ -6,6 +6,9 @@ import {
   isMenuTheme,
   menuArtKinds,
   menuDesignFrame,
+  menuEnvironmentProblems,
+  menuSkyKinds,
+  menuWorldAxes,
   menuPlacementProblems,
   menuTargetNames,
   menuTargetRoles,
@@ -41,7 +44,7 @@ function makeTheme() {
       swap: { out: 0.24, in: 0.4 }
     },
     load: async () => undefined,
-    backdrop: noop,
+    environment: { sky: { kind: "equirect", url: "sky.jpg" }, build: noop, update: noop },
     art: { info: noop, recommendation: noop, song: noop, label: noop, action: noop },
     targets: {
       hero: visual(),
@@ -58,14 +61,16 @@ function makeTheme() {
 
 // Constants
 assert.equal(menuThemeSchema, "aerobeat/menu_theme");
-assert.equal(menuThemeVersion, 1);
+assert.equal(menuThemeVersion, 2);
+assert.deepEqual(menuWorldAxes, { forward: [0, 0, -1], up: [0, 1, 0], right: [1, 0, 0] }, "the athlete faces north (-Z)");
+assert.deepEqual([...menuSkyKinds], ["equirect", "cubemap", "shader"]);
 assert.deepEqual(menuDesignFrame, { width: 1600, height: 1000, fovDegrees: 40 });
 assert.deepEqual([...menuTargetRoles], ["hero", "recommendation", "songItem", "secondary", "primaryAction"]);
 assert.deepEqual(Object.keys(menuTargetNames), [...menuTargetRoles], "every role names its targets");
 assert.equal(Object.values(menuTargetNames).flat().length, 12, "the menu has twelve targets");
 assert.ok(Object.values(menuTargetNames).flat().includes("hero"), "capture tools require a target named hero");
 assert.deepEqual([...menuArtKinds], ["info", "recommendation", "song", "label", "action"]);
-for (const frozen of [menuDesignFrame, menuTargetRoles, menuTargetNames, menuTargetNames.hero, menuArtKinds]) {
+for (const frozen of [menuWorldAxes, menuWorldAxes.forward, menuSkyKinds, menuDesignFrame, menuTargetRoles, menuTargetNames, menuTargetNames.hero, menuArtKinds]) {
   assert.equal(Object.isFrozen(frozen), true);
 }
 assert.equal(subpath.isMenuTheme, isMenuTheme, "the subpath export and the root export are the same module");
@@ -93,7 +98,29 @@ function rejects(mutate, expected) {
 assert.deepEqual(menuThemeProblems(null), ["theme must be an object"]);
 assert.deepEqual(menuThemeProblems([]), ["theme must be an object"]);
 rejects((t) => { t.schema = "aerobeat/theme_descriptor"; }, "schema");
-rejects((t) => { t.version = 2; }, "version");
+rejects((t) => { t.version = 3; }, "version must be 2");
+// Version 1 themes fail clearly: they name the removed backdrop and the new environment slot.
+rejects((t) => { t.version = 1; }, "version 1 themes are no longer supported");
+{
+  const v1 = /** @type {Record<string, unknown>} */ (makeTheme());
+  v1.version = 1; v1.backdrop = noop; delete v1.environment;
+  const problems = menuThemeProblems(v1);
+  assert.ok(problems.some((p) => p.includes("backdrop was removed in contract v2")), JSON.stringify(problems));
+  assert.ok(problems.some((p) => p.includes("environment must be an object")), JSON.stringify(problems));
+  assert.ok(!problems.some((p) => p.includes("unknown key backdrop")), "backdrop gets its own message, not a generic one");
+}
+// Environment: a sky in every direction, optional near geometry and motion
+for (const sky of [{ kind: "equirect", url: "a.jpg" }, { kind: "cubemap", urls: ["px", "nx", "py", "ny", "pz", "nz"] }, { kind: "shader", material: noop }]) {
+  assert.deepEqual(menuEnvironmentProblems({ sky }), [], sky.kind);
+}
+rejects((t) => { t.environment = undefined; }, "environment must be an object");
+rejects((t) => { t.environment = { sky: { kind: "panorama", url: "a.jpg" } }; }, "environment.sky must be");
+rejects((t) => { t.environment = { sky: { kind: "equirect" } }; }, "environment.sky.url");
+rejects((t) => { t.environment = { sky: { kind: "cubemap", urls: ["a", "b"] } }; }, "environment.sky.urls");
+rejects((t) => { t.environment = { sky: { kind: "shader" } }; }, "environment.sky.material");
+rejects((t) => { t.environment = { sky: { kind: "shader", material: noop }, build: 1 }; }, "environment.build");
+rejects((t) => { t.environment = { sky: { kind: "shader", material: noop }, update: "x" }; }, "environment.update");
+rejects((t) => { t.environment = { sky: { kind: "shader", material: noop }, backdrop: noop }; }, "unknown key environment.backdrop");
 rejects((t) => { t.id = "Helvetica Aqua"; }, "id must be kebab-case");
 rejects((t) => { t.name = ""; }, "name");
 rejects((t) => { t.extra = true; }, "unknown key extra");
