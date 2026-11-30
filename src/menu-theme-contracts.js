@@ -165,12 +165,15 @@ export const menuArtKinds = Object.freeze(["info", "recommendation", "song", "la
  * @property {string} title Playlist or screen name.
  * @property {readonly string[]} lines Information lines under the title.
  * @property {number} cue Index of a line to draw as an emphasised cue ("Keep holding", "Starting"), or -1.
+ * @property {string} [owner] Playlist owner (playlist screens only).
+ * @property {number} [songCount] Number of songs (playlist screens only).
+ * @property {readonly {art: unknown, title: string}[]} [songs] The first songs (cover image or null, title), the same ones the song items show (playlist screens only).
  */
 
 /**
  * @typedef {Object} MenuThemeArt
  * @property {(spec: MenuInfoArt) => unknown} info Draws the hero/centre content; returns a canvas or image.
- * @property {(spec: {art: readonly unknown[], title: string}) => unknown} recommendation Draws a recommended playlist.
+ * @property {(spec: {art: readonly unknown[], title: string, songCount?: number}) => unknown} recommendation Draws a recommended playlist.
  * @property {(spec: {art: unknown, title: string}) => unknown} song Draws one song (its cover image may be null).
  * @property {(spec: {title: string, sub: string | null}) => unknown} label Draws a text-only item ("+17 / more songs", "Settings").
  * @property {(spec: {id: "library" | "more" | "back" | "play", title: string, sub: string | null, icon: "back" | "play" | null}) => unknown} action Draws a secondary or primary action label.
