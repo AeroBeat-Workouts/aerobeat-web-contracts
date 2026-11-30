@@ -23,7 +23,10 @@ import { hasExactKeys, isNonEmptyString, isNonNegativeFiniteNumber, isOneOf, isR
  * @property {"aerobeat/gameplay_session_start"} schema Schema ID.
  * @property {1} version Schema version.
  * @property {AeroGameplaySessionPurpose} purpose Requested session purpose.
+ * @property {AeroGameplayInputKind} [input] Gameplay input source; omitted means the webcam ("camera"). "xr" is camera-free Play from VR controllers.
  */
+
+/** @typedef {"camera" | "xr"} AeroGameplayInputKind */
 
 /**
  * @typedef {Object} AeroCountdownSnapshot
@@ -112,6 +115,9 @@ export const countdownReasons = Object.freeze([
 /** @type {readonly AeroGameplaySessionPurpose[]} */
 export const gameplaySessionPurposes = Object.freeze(["play", "visual_test"]);
 
+/** @type {readonly AeroGameplayInputKind[]} */
+export const gameplayInputKinds = Object.freeze(["camera", "xr"]);
+
 /** @type {readonly ("camera" | "audio")[]} */
 export const mediaLeaseResources = Object.freeze(["camera", "audio"]);
 
@@ -132,7 +138,7 @@ export function isGameplaySessionPurpose(value) {
  * @returns {value is AeroGameplaySessionStartRequest}
  */
 export function isGameplaySessionStartRequest(value) {
-  return hasExactKeys(value, ["schema", "version", "purpose"]) &&
+  return (hasExactKeys(value, ["schema", "version", "purpose"]) || (hasExactKeys(value, ["schema", "version", "purpose", "input"]) && isOneOf(value.input, gameplayInputKinds))) &&
     value.schema === "aerobeat/gameplay_session_start" &&
     value.version === 1 &&
     isGameplaySessionPurpose(value.purpose);
