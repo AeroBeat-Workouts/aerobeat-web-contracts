@@ -135,6 +135,7 @@ export const menuArtKinds = Object.freeze(["info", "recommendation", "song", "la
  * @property {unknown} quad Unit XY quad mesh facing +Z.
  * @property {(source: unknown, options?: {repeat?: boolean, mips?: boolean}) => unknown} texture RGBA8 texture from an image or canvas.
  * @property {(url: string) => Promise<unknown>} loadImage Loads an image; resolves null on failure.
+ * @property {(entity: unknown, options: {radius: number, onPop: (hit: {point: unknown}) => void}) => {enabled: boolean, remove: () => void}} [addPoppable] Registers an ambient bubble (entity world position = centre, radius in metres) that the athlete can pop: the runtime calls onPop once on a click or tap, a webcam wrist passing over it, or a VR trigger/pinch press aimed at it, then disables it until the theme sets enabled = true. Input stays in the runtime; the theme only draws the pop.
  */
 
 /**
