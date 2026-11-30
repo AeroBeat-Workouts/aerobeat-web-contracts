@@ -85,8 +85,16 @@ export function isEquipmentConfigIdentity(value) {
     /^[0-9a-f]{64}$/u.test(value.value);
 }
 
+/**
+ * Poses created by createResolvedEquipmentPose are deeply frozen and already validated, so they
+ * are remembered and not re-validated (the swept judge resolves thousands per second in VR).
+ * @type {WeakSet<object>}
+ */
+const createdResolvedPoses = new WeakSet();
+
 /** @param {unknown} value @returns {value is AeroResolvedEquipmentPose} */
 export function isResolvedEquipmentPose(value) {
+  if (typeof value === "object" && value !== null && createdResolvedPoses.has(value)) return true;
   if (!hasExactKeys(value, ["role", "mode", "anchor", "scale", "orientation", "geometryIdentity", "configIdentity"])) return false;
   const roleValid = value.role === "left_wrist" || value.role === "right_wrist";
   const modeValid = value.mode === "flow" || value.mode === "boxing";
@@ -298,8 +306,9 @@ export function resolveFixedEquipmentPose(endpoints, progress) {
 
 /** @param {unknown} input @returns {AeroResolvedEquipmentPose} */
 export function createResolvedEquipmentPose(input) {
+  if (typeof input === "object" && input !== null && createdResolvedPoses.has(input)) return /** @type {AeroResolvedEquipmentPose} */ (input);
   if (!isResolvedEquipmentPose(input)) throw new TypeError("resolved_equipment_pose_invalid");
-  return Object.freeze({
+  const pose = Object.freeze({
     role: input.role,
     mode: input.mode,
     anchor: Object.freeze({ x: input.anchor.x, y: input.anchor.y, z: input.anchor.z }),
@@ -313,6 +322,8 @@ export function createResolvedEquipmentPose(input) {
       value: input.configIdentity.value
     })
   });
+  createdResolvedPoses.add(pose);
+  return pose;
 }
 
 /** @param {AeroQuaternion} quaternion @param {AeroVector3} vector @returns {AeroVector3} */
