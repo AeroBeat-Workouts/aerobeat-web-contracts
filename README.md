@@ -60,7 +60,7 @@ This is a standard AeroBeat web package:
 ```text
 /
   README.md
-  LICENSE.md
+  LICENSE
   .gitignore
   package.json
   package-lock.json
@@ -92,3 +92,9 @@ The checks enforce strict JSDoc/no-escape posture, public import boundaries, the
 ## Documentation Handoff
 
 Keep repo-local decisions under `docs/decisions/`. Public contributor or product docs belong in `aerobeat-web-docs` after the contracts are accepted.
+
+## License
+
+The code is [MIT](LICENSE), Copyright (c) 2026 Gambit Games LLC.
+
+AeroBeat, the AeroBeat logo and AeroBeat art are trademarks of Gambit Games LLC. The open-source license covers the code only and grants no right to use the AeroBeat name or branding; forks must use a different name.
