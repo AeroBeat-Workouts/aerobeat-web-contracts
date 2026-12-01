@@ -317,8 +317,8 @@
   ],
   "budget": {
     "measured": {
-      "coreBytes": 3380000,
-      "totalBytes": 13180000,
+      "coreBytes": 3440000,
+      "totalBytes": 13240000,
       "gpuTextureBytes": 50331648,
       "triangles": 18000,
       "drawCalls": 34,
@@ -350,8 +350,21 @@
       "bytes": 9800000,
       "sha256": "0000000000000000000000000000000000000000000000000000000000000003",
       "tier": "lazy"
+    },
+    {
+      "url": "assets/preview.webp",
+      "bytes": 60000,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000004",
+      "tier": "core"
     }
   ],
+  "preview": {
+    "url": "assets/preview.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 60000,
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000004"
+  },
   "provenance": {
     "models": [
       {

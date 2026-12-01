@@ -9,7 +9,7 @@
       "themeVersion": "0.2.0",
       "occasion": { "kind": "evergreen", "from": "2026-11-30", "to": "2099-12-31" },
       "menuStyle": "panels",
-      "previewUrl": "themes/frutiger-aero/preview.webp"
+      "previewUrl": "themes/frutiger-aero/assets/preview.webp"
     },
     {
       "id": "frutiger-aqua",
@@ -17,7 +17,8 @@
       "manifestUrl": "themes/frutiger-aqua/theme.json",
       "themeVersion": "0.1.0",
       "occasion": { "kind": "evergreen", "from": "2026-11-29", "to": "2099-12-31" },
-      "menuStyle": "bubbles"
+      "menuStyle": "bubbles",
+      "previewUrl": "themes/frutiger-aqua/assets/preview.webp"
     },
     {
       "id": "winter-holidays",
@@ -26,7 +27,7 @@
       "themeVersion": "0.1.0",
       "occasion": { "kind": "holiday", "from": "2026-12-18", "to": "2027-01-01" },
       "menuStyle": "panels",
-      "previewUrl": "themes/winter-holidays/preview.webp"
+      "previewUrl": "themes/winter-holidays/assets/preview.webp"
     }
   ]
 }

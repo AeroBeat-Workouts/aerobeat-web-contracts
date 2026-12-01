@@ -6,10 +6,12 @@ import {
   isThemeCatalog,
   isThemePickerTier,
   playlistThemeFieldName,
-  resolvePlaylistTheme,
+  playlistThemeToggleDefault,
+  resolveTheme,
   themeCatalogProblems,
   themeCatalogSchema,
   themeCatalogVersion,
+  themeContexts,
   themePickerTiers
 } from "../src/index.js";
 import * as subpath from "../src/theme-kit-contracts.js";
@@ -22,7 +24,11 @@ assert.equal(themeCatalogSchema, "aerobeat/theme_catalog");
 assert.equal(themeCatalogVersion, 1);
 assert.equal(playlistThemeFieldName, "themeId");
 assert.deepEqual([...themePickerTiers], ["paid", "admin"]);
-assert.equal(subpath.resolvePlaylistTheme, resolvePlaylistTheme, "theme-kit-contracts subpath exports the resolver");
+assert.equal(playlistThemeToggleDefault, true);
+assert.deepEqual([...themeContexts], ["home", "menu", "playlist"]);
+assert.ok(Object.isFrozen(themeContexts));
+assert.equal(subpath.resolveTheme, resolveTheme, "theme-kit-contracts subpath exports the resolver");
+assert.equal(/** @type {Record<string, unknown>} */ (subpath).resolvePlaylistTheme, undefined, "the old resolver is gone");
 assert.equal(subpath.themeCatalogProblems, themeCatalogProblems);
 
 // Fixture catalog validates.
@@ -61,15 +67,10 @@ rejects((c) => { c.themes[0].menuStyle = "tiles"; }, "themes[0].menuStyle must b
 rejects((c) => { c.themes[2].occasion.kind = "birthday"; }, "themes[2].occasion.kind must be one of");
 rejects((c) => { c.themes[2].occasion.from = "2026-12-32"; }, "themes[2].occasion.from must be an ISO date");
 rejects((c) => { c.themes[2].occasion.to = "2026-12-01"; }, "themes[2].occasion.from must not be after occasion.to");
-rejects((c) => { c.themes[0].previewUrl = ""; }, "themes[0].previewUrl must be a non-empty URL when present");
+rejects((c) => { c.themes[0].previewUrl = ""; }, "themes[0].previewUrl must be a non-empty URL");
+rejects((c) => { delete c.themes[1].previewUrl; }, "missing key themes[1].previewUrl");
 rejects((c) => { c.themes[0].owner = "x"; }, "unknown key themes[0].owner");
 rejects((c) => { c.themes[0].name = "Disney Winter"; }, 'themes[0].name uses "disney"');
-// previewUrl is optional.
-{
-  const c = makeCatalog();
-  delete c.themes[0].previewUrl;
-  assert.deepEqual(themeCatalogProblems(c), []);
-}
 // An empty catalog is valid (every playlist falls back to the default theme).
 assert.deepEqual(themeCatalogProblems({ schema: "aerobeat/theme_catalog", version: 1, themes: [] }), []);
 
@@ -82,67 +83,100 @@ assert.equal(isThemePickerTier(null), false);
 assert.equal(isThemePickerTier(undefined), false);
 assert.equal(isThemePickerTier("Paid"), false, "tiers are exact lower-case values");
 
-// Resolution rule.
-const base = { catalog, defaultThemeId: "frutiger-aqua" };
-/** @param {Partial<Parameters<typeof resolvePlaylistTheme>[0]>} input */
-const resolve = (input) => resolvePlaylistTheme({ ...base, ...input });
+// Resolution rule (resolveTheme).
+// Catalog: frutiger-aero, frutiger-aqua, winter-holidays. Default: the client's built-in theme.
+const base = { catalog, defaultThemeId: "built-in" };
+/** @param {Partial<Parameters<typeof resolveTheme>[0]> & {context: "home" | "menu" | "playlist"}} input */
+const resolve = (input) => resolveTheme({ ...base, ...input });
+/** @param {ReturnType<typeof resolveTheme>} r */
+const pick = (r) => ({ themeId: r.themeId, source: r.source });
 
-// 1. A paid athlete's catalog choice wins over the playlist.
-{
-  const r = resolve({ playlistThemeId: "winter-holidays", athleteTier: "paid", athleteThemeId: "frutiger-aero" });
-  assert.equal(r.themeId, "frutiger-aero");
-  assert.equal(r.source, "athlete");
-  assert.match(r.reason, /athlete \(paid\) chose "frutiger-aero"/u);
-  assert.ok(Object.isFrozen(r));
+const PERSONAL = "frutiger-aero";
+const PLAYLIST = "winter-holidays";
+
+// Every context x tier x toggle combination, with a personal and a playlist theme both in the catalog.
+// Toggle values: true, false, undefined (unset = on).
+for (const tier of ["paid", "admin", "free", null, undefined]) {
+  const paid = tier === "paid" || tier === "admin";
+  for (const toggle of [true, false, undefined]) {
+    for (const context of /** @type {const} */ (["home", "menu", "playlist"])) {
+      const r = resolve({ context, athleteTier: tier, athleteThemeId: PERSONAL, playlistThemeId: PLAYLIST, playInPlaylistTheme: toggle });
+      /** @type {{themeId: string, source: string}} */
+      let expected;
+      if (context !== "playlist") expected = paid ? { themeId: PERSONAL, source: "athlete" } : { themeId: "built-in", source: "default" };
+      else if (paid && toggle === false) expected = { themeId: PERSONAL, source: "athlete" };
+      else expected = { themeId: PLAYLIST, source: "playlist" };
+      assert.deepEqual(pick(r), expected, `${context} / tier ${String(tier)} / toggle ${String(toggle)}`);
+      assert.ok(Object.isFrozen(r));
+      assert.ok(r.reason.startsWith(`${context}: `), r.reason);
+      // Home and menus ignore the toggle and the playlist theme entirely.
+      if (context !== "playlist") assert.deepEqual(pick(resolve({ context, athleteTier: tier, athleteThemeId: PERSONAL })), expected);
+    }
+  }
 }
-assert.equal(resolve({ playlistThemeId: "winter-holidays", athleteTier: "admin", athleteThemeId: "frutiger-aero" }).source, "athlete");
-assert.equal(resolve({ athleteTier: "paid", athleteThemeId: "winter-holidays" }).themeId, "winter-holidays", "paid choice applies with no playlist theme");
-// 2. Free athlete: their saved choice is ignored; the playlist theme applies.
-{
-  const r = resolve({ playlistThemeId: "winter-holidays", athleteTier: "free", athleteThemeId: "frutiger-aero" });
-  assert.deepEqual({ themeId: r.themeId, source: r.source }, { themeId: "winter-holidays", source: "playlist" });
-  assert.match(r.reason, /tier free cannot pick themes/u);
+
+// Reasons.
+assert.deepEqual({ ...resolve({ context: "home", athleteTier: "paid", athleteThemeId: PERSONAL }) }, { themeId: PERSONAL, source: "athlete", reason: 'home: personal theme "frutiger-aero" (paid)' });
+assert.deepEqual({ ...resolve({ context: "playlist", athleteTier: "paid", athleteThemeId: PERSONAL, playlistThemeId: PLAYLIST }) }, { themeId: PLAYLIST, source: "playlist", reason: 'playlist: playlist theme "winter-holidays"' });
+assert.match(resolve({ context: "playlist", athleteTier: "paid", athleteThemeId: PERSONAL, playlistThemeId: PLAYLIST, playInPlaylistTheme: false }).reason, /play in this playlist's theme" is off/u);
+// A free athlete's saved personal theme and toggle are ignored (the caller keeps them).
+assert.match(resolve({ context: "menu", athleteTier: "free", athleteThemeId: PERSONAL }).reason, /personal theme "frutiger-aero" ignored: tier free cannot pick themes/u);
+assert.match(resolve({ context: "playlist", athleteTier: "free", athleteThemeId: PERSONAL, playlistThemeId: PLAYLIST, playInPlaylistTheme: false }).reason, /playlist theme toggle ignored: tier free/u);
+assert.match(resolve({ context: "home", athleteThemeId: PERSONAL }).reason, /tier guest cannot pick themes/u);
+// Paid athlete with no personal theme: home/menus use the default; toggle off also falls to the default.
+assert.deepEqual({ ...resolve({ context: "home", athleteTier: "paid" }) }, { themeId: "built-in", source: "default", reason: "home: default theme" });
+assert.deepEqual(pick(resolve({ context: "playlist", athleteTier: "paid", playlistThemeId: PLAYLIST, playInPlaylistTheme: false })), { themeId: "built-in", source: "default" });
+
+// No playlist theme: paid gets the personal theme, free gets the default (toggle irrelevant).
+for (const playlistThemeId of [undefined, null, ""]) {
+  for (const toggle of [true, false, undefined]) {
+    assert.deepEqual(pick(resolve({ context: "playlist", athleteTier: "paid", athleteThemeId: PERSONAL, playlistThemeId, playInPlaylistTheme: toggle })), { themeId: PERSONAL, source: "athlete" });
+    assert.deepEqual(pick(resolve({ context: "playlist", athleteTier: "free", athleteThemeId: PERSONAL, playlistThemeId, playInPlaylistTheme: toggle })), { themeId: "built-in", source: "default" });
+  }
 }
-// Guest (no tier) is treated the same as free.
-assert.equal(resolve({ playlistThemeId: "winter-holidays", athleteThemeId: "frutiger-aero" }).source, "playlist");
-assert.match(resolve({ playlistThemeId: "winter-holidays", athleteTier: null, athleteThemeId: "frutiger-aero" }).reason, /tier guest/u);
-// Paid choice not in the catalog: falls through to the playlist.
+assert.match(resolve({ context: "playlist", athleteTier: "paid", athleteThemeId: PERSONAL }).reason, /playlist has no theme/u);
+
+// Catalog misses: a theme id that is not in the catalog is skipped.
+// Playlist theme missing: paid falls back to the personal theme, free to the default.
 {
-  const r = resolve({ playlistThemeId: "winter-holidays", athleteTier: "paid", athleteThemeId: "retired-theme" });
-  assert.deepEqual({ themeId: r.themeId, source: r.source }, { themeId: "winter-holidays", source: "playlist" });
-  assert.match(r.reason, /athlete choice "retired-theme" is not in the catalog/u);
-}
-// Paid athlete with no choice: the playlist theme.
-assert.deepEqual({ ...resolve({ playlistThemeId: "frutiger-aero", athleteTier: "paid" }) }, { themeId: "frutiger-aero", source: "playlist", reason: 'playlist names "frutiger-aero"' });
-// 3. Default: no themes named.
-assert.deepEqual({ ...resolve({}) }, { themeId: "frutiger-aqua", source: "default", reason: "default theme; no athlete or playlist theme" });
-// Playlist theme not in the catalog: default.
-{
-  const r = resolve({ playlistThemeId: "new-years" });
-  assert.deepEqual({ themeId: r.themeId, source: r.source }, { themeId: "frutiger-aqua", source: "default" });
+  const r = resolve({ context: "playlist", athleteTier: "paid", athleteThemeId: PERSONAL, playlistThemeId: "new-years" });
+  assert.deepEqual(pick(r), { themeId: PERSONAL, source: "athlete" });
   assert.match(r.reason, /playlist theme "new-years" is not in the catalog/u);
+  assert.deepEqual(pick(resolve({ context: "playlist", athleteTier: "free", athleteThemeId: PERSONAL, playlistThemeId: "new-years" })), { themeId: "built-in", source: "default" });
 }
-// Both choices outside the catalog: default, both reasons logged.
+// Personal theme missing: home/menus and toggle-off playlists fall back to the default.
+for (const input of [
+  { context: /** @type {const} */ ("home") },
+  { context: /** @type {const} */ ("menu") },
+  { context: /** @type {const} */ ("playlist"), playlistThemeId: PLAYLIST, playInPlaylistTheme: false },
+  { context: /** @type {const} */ ("playlist") }
+]) {
+  const r = resolve({ ...input, athleteTier: "paid", athleteThemeId: "retired-theme" });
+  assert.deepEqual(pick(r), { themeId: "built-in", source: "default" }, JSON.stringify(input));
+  assert.match(r.reason, /personal theme "retired-theme" is not in the catalog/u);
+}
+// Personal theme missing does not matter when the playlist theme applies.
+assert.deepEqual(pick(resolve({ context: "playlist", athleteTier: "paid", athleteThemeId: "retired-theme", playlistThemeId: PLAYLIST })), { themeId: PLAYLIST, source: "playlist" });
+// Both missing: default, both reasons logged.
 {
-  const r = resolve({ playlistThemeId: "new-years", athleteTier: "paid", athleteThemeId: "retired-theme" });
+  const r = resolve({ context: "playlist", athleteTier: "paid", athleteThemeId: "retired-theme", playlistThemeId: "new-years" });
   assert.equal(r.source, "default");
-  assert.match(r.reason, /retired-theme.*new-years/u);
+  assert.match(r.reason, /new-years.*retired-theme/u);
 }
-// Empty strings count as "not set".
-assert.equal(resolve({ playlistThemeId: "", athleteTier: "paid", athleteThemeId: "" }).reason, "default theme; no athlete or playlist theme");
 // No catalog loaded (null, undefined or malformed): everything falls back to the default.
 for (const missing of [null, undefined, /** @type {any} */ ({ themes: "nope" })]) {
-  const r = resolvePlaylistTheme({ playlistThemeId: "winter-holidays", athleteTier: "paid", athleteThemeId: "frutiger-aero", catalog: missing, defaultThemeId: "frutiger-aqua" });
-  assert.equal(r.source, "default");
-  assert.equal(r.themeId, "frutiger-aqua");
+  for (const context of /** @type {const} */ (["home", "menu", "playlist"])) {
+    const r = resolveTheme({ context, playlistThemeId: PLAYLIST, athleteTier: "paid", athleteThemeId: PERSONAL, catalog: missing, defaultThemeId: "frutiger-aqua" });
+    assert.deepEqual(pick(r), { themeId: "frutiger-aqua", source: "default" });
+  }
 }
-// The default need not be in the catalog (the client's built-in theme).
-assert.equal(resolvePlaylistTheme({ catalog, defaultThemeId: "built-in" }).themeId, "built-in");
+// An unknown context is a programming error.
+assert.throws(() => resolveTheme(/** @type {any} */ ({ context: "settings", catalog, defaultThemeId: "built-in" })), /context must be one of home, menu, playlist/u);
 // Pure: inputs are not modified.
 {
   const c = makeCatalog();
   const before = JSON.stringify(c);
-  resolvePlaylistTheme({ playlistThemeId: "winter-holidays", athleteTier: "paid", athleteThemeId: "frutiger-aero", catalog: c, defaultThemeId: "frutiger-aqua" });
+  resolveTheme({ context: "playlist", playlistThemeId: PLAYLIST, athleteTier: "paid", athleteThemeId: PERSONAL, playInPlaylistTheme: false, catalog: c, defaultThemeId: "built-in" });
   assert.equal(JSON.stringify(c), before);
 }
 

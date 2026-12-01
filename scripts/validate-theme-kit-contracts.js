@@ -21,6 +21,7 @@ import {
   themeKitOccasionKinds,
   themeKitPaletteNames,
   themeKitPlacements,
+  themeKitPreviewLimits,
   themeKitProblems,
   themeKitQuest2Budget,
   themeKitSchema,
@@ -80,8 +81,9 @@ assert.deepEqual([...themeKitGameplayKeys], ["noteColors", "playfieldColor"]);
 assert.ok(!themeKitPaletteNames.some((n) => n === "leftHand" || n === "rightHand"), "note colours live only in gameplay.noteColors");
 assert.deepEqual([...themeKitFloorShapes], ["disc", "bubble", "platform", "custom"]);
 assert.deepEqual([...themeKitFloorKinds], ["structure", "terrain"]);
+assert.deepEqual(JSON.parse(JSON.stringify(themeKitPreviewLimits)), { maxWidth: 1280, maxBytes: 307200, aspectRatios: [[16, 9], [4, 3]] });
 assert.deepEqual(JSON.parse(JSON.stringify(themeKitFloorLimits)), { radius: { min: 0.9, max: 3 }, topHeight: { min: -0.1, max: 0.1 }, trackJoinWidth: { min: 0.5, max: 3 }, trackJoinBearing: 0 });
-for (const frozen of [themeKitHudParts, themeKitHudStates, themeKitHudStates.iconButton, themeKitHudIcons, themeKitForbiddenKinds, themeKitElementKinds, themeKitVerbs, themeKitVerbDescriptions, themeKitVerbFallbacks, themeKitPlacements, themeKitMenuStyles, themeKitOccasionKinds, themeKitQuest2Budget, themeKitQuest2Budget.panorama, themeKitQuest2Budget.heroAsset, themeKitNameBlocklist, themeKitGameplayKeys, themeKitPaletteNames, themeKitFloorShapes, themeKitFloorKinds, themeKitFloorLimits, themeKitFloorLimits.radius]) {
+for (const frozen of [themeKitHudParts, themeKitHudStates, themeKitHudStates.iconButton, themeKitHudIcons, themeKitForbiddenKinds, themeKitElementKinds, themeKitVerbs, themeKitVerbDescriptions, themeKitVerbFallbacks, themeKitPlacements, themeKitMenuStyles, themeKitOccasionKinds, themeKitQuest2Budget, themeKitQuest2Budget.panorama, themeKitQuest2Budget.heroAsset, themeKitNameBlocklist, themeKitGameplayKeys, themeKitPaletteNames, themeKitFloorShapes, themeKitFloorKinds, themeKitFloorLimits, themeKitFloorLimits.radius, themeKitPreviewLimits, themeKitPreviewLimits.aspectRatios]) {
   assert.equal(Object.isFrozen(frozen), true);
 }
 assert.equal(subpath.isThemeKit, isThemeKit, "the subpath export and the root export are the same module");
@@ -313,12 +315,62 @@ rejects((k) => { k.budget.measured.coreBytes += 1; }, "does not match the core a
 rejects((k) => { k.budget.measured.totalBytes -= 1; }, "does not match the assets");
 rejects((k) => {
   k.assets[0].bytes = 9 * MiB;
-  k.budget.measured.coreBytes = 9 * MiB + 180000;
-  k.budget.measured.totalBytes = 9 * MiB + 180000 + 9800000;
-}, "budget.measured.coreBytes 9617184 is over the Quest 2 budget");
-rejects((k) => { k.assets[2].bytes = 22 * MiB; k.budget.measured.totalBytes = 3380000 + 22 * MiB; }, "budget.measured.totalBytes 26448672 is over the Quest 2 budget");
+  k.budget.measured.coreBytes = 9 * MiB + 180000 + 60000;
+  k.budget.measured.totalBytes = 9 * MiB + 180000 + 60000 + 9800000;
+}, "budget.measured.coreBytes 9677184 is over the Quest 2 budget");
+rejects((k) => { k.assets[2].bytes = 22 * MiB; k.budget.measured.totalBytes = 3440000 + 22 * MiB; }, "budget.measured.totalBytes 26508672 is over the Quest 2 budget");
 rejects((k) => { k.assets[0].sha256 = "abc"; }, "assets[0].sha256 must be 64 hex");
 rejects((k) => { k.assets[0].tier = "eager"; }, "assets[0].tier");
+
+// Preview image: required, 16:9 or 4:3, at most 1280 px wide and 300 KB, listed in assets as core.
+assert.deepEqual(fixture("frutiger-aero").preview, { url: "assets/preview.webp", width: 1280, height: 720, bytes: 60000, sha256: "0000000000000000000000000000000000000000000000000000000000000004" });
+assert.deepEqual([fixture("frutiger-aqua").preview.width, fixture("frutiger-aqua").preview.height], [640, 480], "frutiger-aqua uses a 4:3 preview");
+rejects((k) => { delete k.preview; }, "missing key preview");
+rejects((k) => { k.preview = "assets/preview.webp"; }, "preview must be an object");
+for (const key of ["url", "width", "height", "bytes", "sha256"]) {
+  rejects((k) => { delete k.preview[key]; }, `missing key preview.${key}`);
+}
+rejects((k) => { k.preview.alt = "x"; }, "unknown key preview.alt");
+rejects((k) => { k.preview.url = ""; }, "preview.url must be a non-empty string");
+rejects((k) => { k.preview.width = 1280.5; }, "preview.width and height must be positive integers");
+rejects((k) => { k.preview.height = 0; }, "preview.width and height must be positive integers");
+rejects((k) => { k.preview.width = 1920; k.preview.height = 1080; }, "preview.width 1920 is over the 1280 px limit");
+for (const [width, height] of [[1280, 800], [1000, 1000], [720, 1280], [1280, 719]]) {
+  rejects((k) => { k.preview.width = width; k.preview.height = height; }, `preview is ${width}x${height}: the aspect ratio must be 16:9 or 4:3`);
+}
+for (const [width, height] of [[1280, 720], [1280, 960], [640, 360], [320, 240]]) {
+  const kit = makeKit();
+  Object.assign(kit.preview, { width, height });
+  assert.deepEqual(themeKitProblems(kit), [], `preview ${width}x${height}`);
+}
+rejects((k) => { k.preview.bytes = 0; }, "preview.bytes must be a positive integer");
+rejects((k) => {
+  k.preview.bytes = 307201;
+  k.assets[3].bytes = 307201;
+  k.budget.measured.coreBytes = 3380000 + 307201;
+  k.budget.measured.totalBytes = 13180000 + 307201;
+}, "preview.bytes 307201 is over the 307200 byte (300 KB) limit");
+{
+  const kit = makeKit();
+  kit.preview.bytes = 307200;
+  kit.assets[3].bytes = 307200;
+  kit.budget.measured.coreBytes = 3380000 + 307200;
+  kit.budget.measured.totalBytes = 13180000 + 307200;
+  assert.deepEqual(themeKitProblems(kit), [], "a 300 KB preview is the limit");
+}
+rejects((k) => { k.preview.sha256 = "abc"; }, "preview.sha256 must be 64 hex characters");
+rejects((k) => { k.preview.url = "assets/other.webp"; }, 'preview.url "assets/other.webp" must be listed in assets (tier core)');
+rejects((k) => {
+  k.assets[3].tier = "lazy";
+  k.budget.measured.coreBytes -= 60000;
+}, 'preview asset "assets/preview.webp" must be tier core');
+rejects((k) => { k.preview.bytes = 59999; }, "preview.bytes does not match its assets entry");
+rejects((k) => { k.preview.sha256 = "f".repeat(64); }, "preview.sha256 does not match its assets entry");
+{
+  const kit = makeKit();
+  kit.preview.sha256 = kit.preview.sha256.toUpperCase();
+  assert.deepEqual(themeKitProblems(kit), [], "sha256 comparison ignores hex case");
+}
 
 // Provenance
 rejects((k) => { k.provenance.checklist = "ok"; }, "provenance.checklist");

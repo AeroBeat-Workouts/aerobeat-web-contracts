@@ -13,7 +13,8 @@ import { isFiniteNumber, isNonEmptyString, isPositiveInteger, isRecord } from ".
  * The manifest describes: the occasion, the panorama viewpoint, the 360-degree environment, one
  * placement decision per scene element, the floor under the athlete, palette and typography, the
  * menu style, the world-space UI rules, the gameplay HUD, the gameplay colours, the interactable
- * verbs, measured Quest 2 budget numbers, every asset file, and the provenance of the art.
+ * verbs, measured Quest 2 budget numbers, every asset file, the provenance of the art, and the
+ * preview image the theme picker grid shows.
  *
  * Gameplay visuals are fixed: note, arrow and equipment shapes are always AeroBeat's own. A theme
  * supplies only their colours (`gameplay.noteColors`, `gameplay.playfieldColor`).
@@ -177,6 +178,17 @@ export const themeKitFloorLimits = Object.freeze({
 const MiB = 1024 * 1024;
 
 /**
+ * Limits for the generated preview image the theme picker grid shows (`preview`): 16:9 or 4:3,
+ * at most 1280 px wide and at most 300 KB (binary, 307,200 bytes). The image is also listed in
+ * `assets` with tier `core`.
+ */
+export const themeKitPreviewLimits = Object.freeze({
+  maxWidth: 1280,
+  maxBytes: 300 * 1024,
+  aspectRatios: Object.freeze([Object.freeze([16, 9]), Object.freeze([4, 3])])
+});
+
+/**
  * Quest 2 budget: the floor every theme must fit. Bytes are binary megabytes (MiB).
  * - `coreBytes`/`totalBytes`: download of `core` assets and of all assets.
  * - `panorama`: largest Quest-tier equirect panorama.
@@ -279,6 +291,17 @@ export const themeKitNameBlocklist = Object.freeze([
  */
 
 /**
+ * Generated preview image for the theme picker grid. It is also listed in `assets` (tier `core`)
+ * with the same url, bytes and sha256.
+ * @typedef {Object} ThemeKitPreview
+ * @property {string} url Image URL.
+ * @property {number} width Pixels, at most 1280.
+ * @property {number} height Pixels; width:height is 16:9 or 4:3.
+ * @property {number} bytes File size, at most 300 KB (307,200 bytes).
+ * @property {string} sha256 64 hex characters.
+ */
+
+/**
  * @typedef {Object} ThemeKitVerb
  * @property {string} name Registered verb name.
  * @property {number} version Verb version the theme was built for.
@@ -326,6 +349,7 @@ export const themeKitNameBlocklist = Object.freeze([
  * @property {readonly ThemeKitVerb[]} verbs
  * @property {{measured: ThemeKitMeasuredBudget}} budget
  * @property {readonly ThemeKitAsset[]} assets
+ * @property {ThemeKitPreview} preview Picker grid preview image (required).
  * @property {{models: readonly {name: string, licence: string}[], checklist: "pass" | "fail" | "pending", reviewer: string}} provenance
  */
 
@@ -344,7 +368,7 @@ export const themeKitNameBlocklist = Object.freeze([
  * @property {Readonly<Record<string, "on" | ThemeKitVerbFallback>>} verbs Each manifest verb: on, or its fallback.
  */
 
-const manifestKeys = Object.freeze(["schema", "version", "id", "name", "themeVersion", "occasion", "minClient", "viewpoint", "environment", "elements", "floor", "palette", "typography", "menuStyle", "worldUi", "hud", "gameplay", "verbs", "budget", "assets", "provenance"]);
+const manifestKeys = Object.freeze(["schema", "version", "id", "name", "themeVersion", "occasion", "minClient", "viewpoint", "environment", "elements", "floor", "palette", "typography", "menuStyle", "worldUi", "hud", "gameplay", "verbs", "budget", "assets", "preview", "provenance"]);
 const measuredKeys = Object.freeze(["coreBytes", "totalBytes", "gpuTextureBytes", "triangles", "drawCalls", "frameMsQuest2", "heroAssets"]);
 
 /**
@@ -716,6 +740,32 @@ export function themeKitProblems(value) {
     }
   }
 
+  if (checkKeys(problems, "preview", m.preview, ["url", "width", "height", "bytes", "sha256"])) {
+    const p = m.preview;
+    const L = themeKitPreviewLimits;
+    if (!isNonEmptyString(p.url)) problems.push("preview.url must be a non-empty string");
+    if (!isPositiveInteger(p.width) || !isPositiveInteger(p.height)) {
+      problems.push("preview.width and height must be positive integers");
+    } else {
+      const w = Number(p.width);
+      const h = Number(p.height);
+      if (w > L.maxWidth) problems.push(`preview.width ${w} is over the ${L.maxWidth} px limit`);
+      if (!L.aspectRatios.some(([rw, rh]) => w * rh === h * rw)) problems.push(`preview is ${w}x${h}: the aspect ratio must be ${L.aspectRatios.map(([rw, rh]) => `${rw}:${rh}`).join(" or ")}`);
+    }
+    if (!isPositiveInteger(p.bytes)) problems.push("preview.bytes must be a positive integer");
+    else if (Number(p.bytes) > L.maxBytes) problems.push(`preview.bytes ${String(p.bytes)} is over the ${L.maxBytes} byte (300 KB) limit`);
+    if (!(typeof p.sha256 === "string" && /^[0-9a-fA-F]{64}$/u.test(p.sha256))) problems.push("preview.sha256 must be 64 hex characters");
+    if (isNonEmptyString(p.url) && Array.isArray(m.assets)) {
+      const asset = m.assets.find((a) => isRecord(a) && a.url === p.url);
+      if (!isRecord(asset)) problems.push(`preview.url "${p.url}" must be listed in assets (tier core)`);
+      else {
+        if (asset.tier !== "core") problems.push(`preview asset "${p.url}" must be tier core`);
+        if (asset.bytes !== p.bytes) problems.push(`preview.bytes does not match its assets entry`);
+        if (typeof asset.sha256 !== "string" || typeof p.sha256 !== "string" || asset.sha256.toLowerCase() !== p.sha256.toLowerCase()) problems.push(`preview.sha256 does not match its assets entry`);
+      }
+    }
+  }
+
   if (checkKeys(problems, "provenance", m.provenance, ["models", "checklist", "reviewer"])) {
     const p = m.provenance;
     if (!Array.isArray(p.models)) {
@@ -787,7 +837,7 @@ export function themeKitSupport(manifest, client) {
 }
 
 /* ------------------------------------------------------------------------------------------ */
-/* Theme catalog, playlist theme link and the paid-athlete override (plan slice 6).           */
+/* Theme catalog, playlist theme link and theme resolution (plan slice 6).                    */
 /* ------------------------------------------------------------------------------------------ */
 
 /** Schema ID of the theme catalog the settings picker reads. */
@@ -820,7 +870,7 @@ export const themePickerTiers = Object.freeze(["paid", "admin"]);
  * @property {string} themeVersion Theme release (the manifest's `themeVersion`).
  * @property {{kind: ThemeKitOccasionKind, from: string, to: string}} occasion Featured dates (ISO `YYYY-MM-DD`).
  * @property {ThemeKitMenuStyle} menuStyle
- * @property {string} [previewUrl] Optional preview image URL for the picker.
+ * @property {string} previewUrl Preview image URL for the picker grid (the manifest's `preview` image).
  */
 
 /**
@@ -831,14 +881,27 @@ export const themePickerTiers = Object.freeze(["paid", "admin"]);
  */
 
 /**
- * @typedef {Object} ResolvedPlaylistTheme
+ * Where the theme is shown: the home screen, a menu, or while playing a playlist.
+ * @typedef {"home" | "menu" | "playlist"} ThemeContext
+ */
+/** @type {readonly ThemeContext[]} */
+export const themeContexts = Object.freeze(["home", "menu", "playlist"]);
+
+/**
+ * Default of the per-playlist "Play in this playlist's theme" toggle (paid athletes only;
+ * remembered per athlete). Unset means on.
+ */
+export const playlistThemeToggleDefault = true;
+
+/**
+ * @typedef {Object} ResolvedTheme
  * @property {string} themeId The theme to show.
  * @property {"athlete" | "playlist" | "default"} source Which rule chose it.
  * @property {string} reason Plain-language why (for logs and tests).
  */
 
 const catalogKeys = Object.freeze(["schema", "version", "themes"]);
-const catalogEntryKeys = Object.freeze(["id", "name", "manifestUrl", "themeVersion", "occasion", "menuStyle"]);
+const catalogEntryKeys = Object.freeze(["id", "name", "manifestUrl", "themeVersion", "occasion", "menuStyle", "previewUrl"]);
 
 /**
  * Lists every problem with a theme catalog. An empty list means it satisfies the contract.
@@ -862,8 +925,7 @@ export function themeCatalogProblems(value) {
   value.themes.forEach((/** @type {unknown} */ entry, /** @type {number} */ i) => {
     const path = `themes[${i}]`;
     if (!isRecord(entry)) { problems.push(`${path} must be an object`); return; }
-    const keys = [...catalogEntryKeys, ...("previewUrl" in entry ? ["previewUrl"] : [])];
-    checkKeys(problems, path, entry, keys);
+    checkKeys(problems, path, entry, catalogEntryKeys);
     if (!(typeof entry.id === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(entry.id))) problems.push(`${path}.id must be kebab-case`);
     else if (seen.has(entry.id)) problems.push(`${path}.id "${entry.id}" is listed twice`);
     else seen.add(entry.id);
@@ -882,7 +944,7 @@ export function themeCatalogProblems(value) {
       if (isIsoDate(o.from) && isIsoDate(o.to) && String(o.from) > String(o.to)) problems.push(`${path}.occasion.from must not be after occasion.to`);
     }
     if (!themeKitMenuStyles.includes(/** @type {ThemeKitMenuStyle} */ (entry.menuStyle))) problems.push(`${path}.menuStyle must be one of ${themeKitMenuStyles.join(", ")}`);
-    if ("previewUrl" in entry && !isNonEmptyString(entry.previewUrl)) problems.push(`${path}.previewUrl must be a non-empty URL when present`);
+    if ("previewUrl" in entry && !isNonEmptyString(entry.previewUrl)) problems.push(`${path}.previewUrl must be a non-empty URL`);
   });
   return problems;
 }
@@ -906,32 +968,63 @@ export function isThemePickerTier(tier) {
 }
 
 /**
- * Picks the theme for a playlist. Pure; the caller supplies every input.
+ * Picks the theme to show. Pure; the caller supplies every input.
  *
- * 1. A picker-tier athlete's own choice wins when it is in the catalog.
- * 2. Otherwise the playlist's `themeId`, when it is in the catalog.
- * 3. Otherwise `defaultThemeId` (the client's built-in theme; it need not be in the catalog).
+ * - Personal theme (`athleteThemeId`): set in settings, picker tiers only (`paid`, `admin`).
+ *   Used on home and in menus.
+ * - Playlist toggle (`playInPlaylistTheme`, "Play in this playlist's theme"): picker tiers only,
+ *   remembered per athlete, unset means on (`playlistThemeToggleDefault`). On: playing the
+ *   playlist uses its theme. Off: playing it uses the personal theme.
+ * - Free athletes and guests: home and menus use the default theme; playing a playlist uses the
+ *   playlist's theme. Their saved personal theme and toggle are ignored here but kept by the
+ *   caller, so they come back if the athlete upgrades.
+ * - A theme id that is not in the catalog (removed theme, typo, catalog not loaded) is skipped.
+ *   With no usable playlist theme, a paid athlete gets the personal theme and a free athlete the
+ *   default. With no usable personal theme, a paid athlete gets the default.
+ * - `defaultThemeId` is the client's built-in theme; it need not be in the catalog.
  *
- * A choice that is not in the catalog (removed theme, typo, catalog not loaded) is skipped, never
- * an error. A free athlete's saved choice is kept by the caller but ignored here, so it comes
- * back if they upgrade.
- *
- * @param {{playlistThemeId?: string | null, athleteTier?: string | null, athleteThemeId?: string | null, catalog: ThemeCatalog | null | undefined, defaultThemeId: string}} input
- * @returns {ResolvedPlaylistTheme}
+ * @param {{context: ThemeContext, playlistThemeId?: string | null, athleteTier?: string | null, athleteThemeId?: string | null, playInPlaylistTheme?: boolean, catalog: ThemeCatalog | null | undefined, defaultThemeId: string}} input
+ * @returns {ResolvedTheme}
  */
-export function resolvePlaylistTheme({ playlistThemeId, athleteTier, athleteThemeId, catalog, defaultThemeId }) {
+export function resolveTheme({ context, playlistThemeId, athleteTier, athleteThemeId, playInPlaylistTheme, catalog, defaultThemeId }) {
+  if (!themeContexts.includes(context)) throw new TypeError(`context must be one of ${themeContexts.join(", ")}`);
   const ids = new Set(isRecord(catalog) && Array.isArray(catalog.themes) ? catalog.themes.map((t) => t.id) : []);
   const has = (/** @type {unknown} */ id) => typeof id === "string" && ids.has(id);
+  const paid = isThemePickerTier(athleteTier);
+  const tier = typeof athleteTier === "string" && athleteTier.length > 0 ? athleteTier : "guest";
+  const toggleOn = typeof playInPlaylistTheme === "boolean" ? playInPlaylistTheme : playlistThemeToggleDefault;
   /** @type {string[]} */
-  const skipped = [];
-  if (isNonEmptyString(athleteThemeId)) {
-    if (!isThemePickerTier(athleteTier)) skipped.push(`athlete choice "${athleteThemeId}" ignored: tier ${athleteTier ?? "guest"} cannot pick themes`);
-    else if (has(athleteThemeId)) return Object.freeze({ themeId: athleteThemeId, source: "athlete", reason: `athlete (${athleteTier}) chose "${athleteThemeId}"` });
-    else skipped.push(`athlete choice "${athleteThemeId}" is not in the catalog`);
+  const notes = [];
+  /**
+   * @param {string} themeId
+   * @param {ResolvedTheme["source"]} source
+   * @param {string} why
+   * @returns {ResolvedTheme}
+   */
+  const done = (themeId, source, why) => Object.freeze({ themeId, source, reason: [`${context}: ${why}`, ...notes].join("; ") });
+  /** The personal theme for a paid athlete, otherwise the default. */
+  const personalOrDefault = () => {
+    if (paid && isNonEmptyString(athleteThemeId)) {
+      if (has(athleteThemeId)) return done(athleteThemeId, "athlete", `personal theme "${athleteThemeId}" (${tier})`);
+      notes.push(`personal theme "${athleteThemeId}" is not in the catalog`);
+    }
+    return done(defaultThemeId, "default", "default theme");
+  };
+
+  if (!paid) {
+    if (isNonEmptyString(athleteThemeId)) notes.push(`personal theme "${athleteThemeId}" ignored: tier ${tier} cannot pick themes`);
+    if (context === "playlist" && playInPlaylistTheme === false) notes.push(`playlist theme toggle ignored: tier ${tier}`);
+  }
+  if (context !== "playlist") return personalOrDefault();
+  if (paid && !toggleOn) {
+    notes.push("\"play in this playlist's theme\" is off");
+    return personalOrDefault();
   }
   if (isNonEmptyString(playlistThemeId)) {
-    if (has(playlistThemeId)) return Object.freeze({ themeId: playlistThemeId, source: "playlist", reason: [`playlist names "${playlistThemeId}"`, ...skipped].join("; ") });
-    skipped.push(`playlist theme "${playlistThemeId}" is not in the catalog`);
+    if (has(playlistThemeId)) return done(playlistThemeId, "playlist", `playlist theme "${playlistThemeId}"`);
+    notes.push(`playlist theme "${playlistThemeId}" is not in the catalog`);
+  } else {
+    notes.push("playlist has no theme");
   }
-  return Object.freeze({ themeId: defaultThemeId, source: "default", reason: ["default theme", ...(skipped.length ? skipped : ["no athlete or playlist theme"])].join("; ") });
+  return personalOrDefault();
 }
