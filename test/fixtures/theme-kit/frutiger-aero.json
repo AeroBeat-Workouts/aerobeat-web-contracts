@@ -84,8 +84,27 @@
       "anchor": "around the athlete, 2-6 m",
       "reason": "Poppable bubbles (verb pop).",
       "kind": "effect"
+    },
+    {
+      "id": "monorail-platform",
+      "placement": "geometry",
+      "moves": false,
+      "anchor": "under the athlete, y = 0",
+      "reason": "White platform in the monorail's style; the athlete stands on it and the playfield track runs onto it from the north.",
+      "kind": "structure"
     }
   ],
+  "floor": {
+    "elementId": "monorail-platform",
+    "shape": "platform",
+    "radius": 1.5,
+    "topHeight": 0.05,
+    "rotates": false,
+    "trackJoin": {
+      "bearing": 0,
+      "width": 1.2
+    }
+  },
   "palette": {
     "sky": "#4F9BF0",
     "ink": "#0B3470",
@@ -93,8 +112,6 @@
     "panel": "#F7FBFF",
     "panelInk": "#0B3470",
     "cue": "#FFD23F",
-    "leftHand": "#1BC6C6",
-    "rightHand": "#FF7A3D",
     "guard": "#56C43A",
     "obstacle": "#E0384B",
     "receptor": "#F7FBFF"
@@ -285,14 +302,11 @@
     }
   },
   "gameplay": {
-    "tokens": {
-      "leftHandColor": "#1BC6C6",
-      "rightHandColor": "#FF7A3D",
-      "guardColor": "#56C43A",
-      "obstacleColor": "#E0384B",
-      "receptorColor": "#F7FBFF",
-      "approachLeadMs": 1500
-    }
+    "noteColors": {
+      "left": "#1BC6C6",
+      "right": "#FF7A3D"
+    },
+    "playfieldColor": "#F7FBFF"
   },
   "verbs": [
     {

@@ -1,8 +1,8 @@
 {
   "schema": "aerobeat/theme_kit",
   "version": 1,
-  "id": "helvetica-aqua",
-  "name": "Helvetica Aqua",
+  "id": "frutiger-aqua",
+  "name": "Frutiger Aqua",
   "themeVersion": "0.1.0",
   "occasion": {
     "kind": "evergreen",
@@ -61,8 +61,27 @@
       "anchor": "around the athlete, 2-6 m",
       "reason": "Poppable bubbles (verb pop).",
       "kind": "effect"
+    },
+    {
+      "id": "glass-bubble-floor",
+      "placement": "geometry",
+      "moves": false,
+      "anchor": "under the athlete, y = 0",
+      "reason": "A circular glass platform floating on the sea; it never rotates and the playfield track runs onto it from the north.",
+      "kind": "structure"
     }
   ],
+  "floor": {
+    "elementId": "glass-bubble-floor",
+    "shape": "bubble",
+    "radius": 1.25,
+    "topHeight": 0,
+    "rotates": false,
+    "trackJoin": {
+      "bearing": 0,
+      "width": 1.2
+    }
+  },
   "palette": {
     "sky": "#8DBDE6",
     "ink": "#0B4566",
@@ -70,8 +89,6 @@
     "panel": "#F6F9FC",
     "panelInk": "#0B4566",
     "cue": "#FFD978",
-    "leftHand": "#2EC9CF",
-    "rightHand": "#FF8A5B",
     "guard": "#3FDDB0",
     "obstacle": "#D9435A",
     "receptor": "#F6F9FC"
@@ -257,13 +274,11 @@
     }
   },
   "gameplay": {
-    "tokens": {
-      "leftHandColor": "#2EC9CF",
-      "rightHandColor": "#FF8A5B",
-      "guardColor": "#3FDDB0",
-      "obstacleColor": "#D9435A",
-      "receptorColor": "#F6F9FC"
-    }
+    "noteColors": {
+      "left": "#2EC9CF",
+      "right": "#FF8A5B"
+    },
+    "playfieldColor": "#F6F9FC"
   },
   "verbs": [
     {

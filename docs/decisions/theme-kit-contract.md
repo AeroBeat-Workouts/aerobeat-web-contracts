@@ -6,9 +6,9 @@ Status: accepted 2026-12-01 (plan `aerobeat-web-assembly/.plans/2026-12-01-theme
 
 Every theme ships one JSON manifest, `theme.json`, next to its menu theme module. The contract is `src/theme-kit-contracts.js` (`aerobeat/theme_kit`, version 1). `themeKitProblems(manifest)` lists every problem at once; `isThemeKit` and `assertThemeKit` wrap it. `themeKitSupport(manifest, client)` decides whether a client runs the theme and which verbs are on.
 
-The manifest holds: occasion and featured dates, `minClient`, the panorama viewpoint, the environment (panorama per quality tier, sun), one placement decision per scene element, palette, typography, menu style (`bubbles` or `panels`), world-space UI rules, gameplay HUD styles, gameplay tokens, verbs, measured Quest 2 budget numbers, every asset file, and art provenance.
+The manifest holds: occasion and featured dates, `minClient`, the panorama viewpoint, the environment (panorama per quality tier, sun), one placement decision per scene element, the theme floor, palette, typography, menu style (`bubbles` or `panels`), world-space UI rules, gameplay HUD styles, gameplay colours, verbs, measured Quest 2 budget numbers, every asset file, and art provenance.
 
-Examples that validate: `test/fixtures/theme-kit/frutiger-aero.json` and `helvetica-aqua.json` (asset sizes and hashes are placeholders until the pipeline measures them).
+Examples that validate: `test/fixtures/theme-kit/frutiger-aero.json` and `frutiger-aqua.json` (formerly helvetica-aqua) (asset sizes and hashes are placeholders until the pipeline measures them).
 
 ## Why a separate JSON manifest
 
@@ -27,6 +27,36 @@ Every scene element is placed in the skybox, as real geometry, or as an impostor
 ## No humans or animals
 
 No theme contains people or animals, painted or modelled: they risk the uncanny valley and generation failures, and anything alive would need animation beyond Quest 2. Each element may declare a `kind` (`themeKitElementKinds`: terrain, water, sky, structure, plant, prop, vehicle, effect, light). The validator refuses the kinds in `themeKitForbiddenKinds` (person, human, animal, creature). The pipeline reviewer still checks the panorama crops, because the validator only sees what the manifest declares.
+
+## Gameplay visuals are fixed
+
+Note, arrow and equipment shapes are always AeroBeat's own. A theme may not change them; it supplies only their colours:
+
+```json
+"gameplay": { "noteColors": { "left": "#1BC6C6", "right": "#FF7A3D" }, "playfieldColor": "#F7FBFF" }
+```
+
+All three colours are required and must be `#RRGGBB`. Any other key under `gameplay` (for example the old `tokens`, a note shape or an equipment model) is a problem whose message says gameplay shapes are fixed (`themeKitGameplayKeys` lists the allowed keys).
+
+**Songs no longer set colours.** Per-song note colours are replaced by the active theme's `gameplay.noteColors`.
+
+`gameplay.noteColors` is the only source of note colours: `leftHand` and `rightHand` were removed from `palette` so the two cannot disagree. The other palette colours (`guard`, `obstacle`, `receptor`, ...) stay.
+
+## Theme floor
+
+Every theme has a floor: a platform under the athlete. It grounds the athlete in VR and gives the playfield track a natural end, so the track runs onto the floor instead of cutting off before the player. `floor` is required:
+
+```json
+"floor": { "elementId": "monorail-platform", "shape": "platform", "radius": 1.5, "topHeight": 0.05, "rotates": false, "trackJoin": { "bearing": 0, "width": 1.2 } }
+```
+
+- `elementId` names an `elements` entry with `placement: "geometry"` and `kind` `structure` or `terrain` (`themeKitFloorKinds`). The athlete stands on it, so it is real geometry, never a painting.
+- `shape` is `disc`, `bubble`, `platform` or `custom` (`themeKitFloorShapes`).
+- `radius` is 0.75 to 3 m; `topHeight` is the floor top relative to y = 0, -0.1 to 0.1 m (`themeKitFloorLimits`).
+- `rotates` must be `false`: the floor never rotates.
+- `trackJoin.bearing` must be 0: the playfield track always meets the floor at north. `trackJoin.width` is 0.5 to 3 m.
+
+The examples: frutiger-aero stands on a white platform matching the monorail; frutiger-aqua stands on a non-rotating circular glass bubble platform floating on the sea.
 
 ## Gameplay HUD parts
 

@@ -1,7 +1,6 @@
 // @ts-check
 
 import { isFiniteNumber, isNonEmptyString, isPositiveInteger, isRecord } from "./contract-guards.js";
-import { serializableThemeTokenNames } from "./theme-contracts.js";
 
 /**
  * Theme kit manifest contract (`aerobeat/theme_kit` version 1).
@@ -12,9 +11,12 @@ import { serializableThemeTokenNames } from "./theme-contracts.js";
  * download size) before downloading it.
  *
  * The manifest describes: the occasion, the panorama viewpoint, the 360-degree environment, one
- * placement decision per scene element, palette and typography, the menu style, the world-space
- * UI rules, gameplay tokens, the interactable verbs, measured Quest 2 budget numbers, every asset
- * file, and the provenance of the art.
+ * placement decision per scene element, the floor under the athlete, palette and typography, the
+ * menu style, the world-space UI rules, the gameplay HUD, the gameplay colours, the interactable
+ * verbs, measured Quest 2 budget numbers, every asset file, and the provenance of the art.
+ *
+ * Gameplay visuals are fixed: note, arrow and equipment shapes are always AeroBeat's own. A theme
+ * supplies only their colours (`gameplay.noteColors`, `gameplay.playfieldColor`).
  *
  * Rationale: `docs/decisions/theme-kit-contract.md`.
  */
@@ -134,10 +136,43 @@ export const themeKitHudLevelSteps = 5;
 /** @type {readonly ThemeKitHudIconName[]} */
 export const themeKitHudIcons = Object.freeze(["pause", "resume", "calibrate", "volume", "volumeMuted", "fullscreen", "exitVr", "recenter"]);
 
-/** Palette colour names every manifest fills in. */
+/**
+ * Palette colour names every manifest fills in. Note colours are not here: `gameplay.noteColors`
+ * is their only source.
+ */
 export const themeKitPaletteNames = Object.freeze(/** @type {const} */ ([
-  "sky", "ink", "accent", "panel", "panelInk", "cue", "leftHand", "rightHand", "guard", "obstacle", "receptor"
+  "sky", "ink", "accent", "panel", "panelInk", "cue", "guard", "obstacle", "receptor"
 ]));
+
+/**
+ * The only keys a theme may set under `gameplay`. Gameplay shapes (notes, arrows, equipment) are
+ * fixed across themes; a theme supplies colours only.
+ */
+export const themeKitGameplayKeys = Object.freeze(/** @type {const} */ (["noteColors", "playfieldColor"]));
+
+/**
+ * Shape of the theme floor, the platform under the athlete.
+ * @typedef {"disc" | "bubble" | "platform" | "custom"} ThemeKitFloorShape
+ */
+/** @type {readonly ThemeKitFloorShape[]} */
+export const themeKitFloorShapes = Object.freeze(["disc", "bubble", "platform", "custom"]);
+
+/**
+ * Element kinds a floor element may have.
+ * @type {readonly ThemeKitElementKind[]}
+ */
+export const themeKitFloorKinds = Object.freeze(/** @type {ThemeKitElementKind[]} */ (["structure", "terrain"]));
+
+/**
+ * Floor limits in metres (inclusive). `topHeight` is the floor top relative to y = 0. The
+ * playfield track always meets the floor at bearing 0 (north).
+ */
+export const themeKitFloorLimits = Object.freeze({
+  radius: Object.freeze({ min: 0.75, max: 3 }),
+  topHeight: Object.freeze({ min: -0.1, max: 0.1 }),
+  trackJoinWidth: Object.freeze({ min: 0.5, max: 3 }),
+  trackJoinBearing: 0
+});
 
 const MiB = 1024 * 1024;
 
@@ -181,6 +216,25 @@ export const themeKitNameBlocklist = Object.freeze([
  * @property {string} anchor Surface id or bearing/height it is attached to.
  * @property {string} reason Why this placement.
  * @property {ThemeKitElementKind} [kind] What it is (never a person or animal).
+ */
+
+/**
+ * The theme floor: a platform under the athlete that grounds them in VR. The playfield track runs
+ * onto it from the north instead of cutting off before the player.
+ * @typedef {Object} ThemeKitFloor
+ * @property {string} elementId Id of a geometry element of kind structure or terrain.
+ * @property {ThemeKitFloorShape} shape
+ * @property {number} radius Metres, 0.75 to 3.
+ * @property {number} topHeight Floor top relative to y = 0, metres, -0.1 to 0.1.
+ * @property {false} rotates The floor never rotates.
+ * @property {{bearing: 0, width: number}} trackJoin Where the track meets the floor: north, 0.5 to 3 m wide.
+ */
+
+/**
+ * Gameplay colours. Shapes are AeroBeat's own and are not themeable.
+ * @typedef {Object} ThemeKitGameplay
+ * @property {{left: string, right: string}} noteColors `#RRGGBB` per hand; replaces per-song colours.
+ * @property {string} playfieldColor `#RRGGBB` playfield track colour.
  */
 
 /**
@@ -260,12 +314,13 @@ export const themeKitNameBlocklist = Object.freeze([
  * @property {{panoramaEyeHeight: number, scale: string}} viewpoint Panorama camera height (m) and scale note.
  * @property {{panorama: readonly ThemeKitPanorama[], sun: {bearing: number, elevation: number}}} environment
  * @property {readonly ThemeKitElement[]} elements One placement decision per scene element.
+ * @property {ThemeKitFloor} floor The platform under the athlete (required).
  * @property {Readonly<Record<typeof themeKitPaletteNames[number], string>>} palette Named `#RRGGBB` colours.
  * @property {{family: string, weights: readonly number[], url: string, licence: string}} typography
  * @property {ThemeKitMenuStyle} menuStyle
  * @property {{menuDistance: readonly [number, number], eyeHeight: number, textBacking: "panel" | "mat", minContrast: {normal: number, large: number}}} worldUi
  * @property {ThemeKitHud} hud Styled gameplay HUD parts (required, no fallback; layout pending Derrick's approval).
- * @property {{tokens: Readonly<Record<string, string | number>>}} gameplay Gameplay theme tokens (names from `serializableThemeTokenNames`).
+ * @property {ThemeKitGameplay} gameplay Gameplay colours only; gameplay shapes are fixed.
  * @property {readonly ThemeKitVerb[]} verbs
  * @property {{measured: ThemeKitMeasuredBudget}} budget
  * @property {readonly ThemeKitAsset[]} assets
@@ -287,7 +342,7 @@ export const themeKitNameBlocklist = Object.freeze([
  * @property {Readonly<Record<string, "on" | ThemeKitVerbFallback>>} verbs Each manifest verb: on, or its fallback.
  */
 
-const manifestKeys = Object.freeze(["schema", "version", "id", "name", "themeVersion", "occasion", "minClient", "viewpoint", "environment", "elements", "palette", "typography", "menuStyle", "worldUi", "hud", "gameplay", "verbs", "budget", "assets", "provenance"]);
+const manifestKeys = Object.freeze(["schema", "version", "id", "name", "themeVersion", "occasion", "minClient", "viewpoint", "environment", "elements", "floor", "palette", "typography", "menuStyle", "worldUi", "hud", "gameplay", "verbs", "budget", "assets", "provenance"]);
 const measuredKeys = Object.freeze(["coreBytes", "totalBytes", "gpuTextureBytes", "triangles", "drawCalls", "frameMsQuest2", "heroAssets"]);
 
 /**
@@ -505,6 +560,31 @@ export function themeKitProblems(value) {
     });
   }
 
+  if (checkKeys(problems, "floor", m.floor, ["elementId", "shape", "radius", "topHeight", "rotates", "trackJoin"])) {
+    const f = m.floor;
+    const L = themeKitFloorLimits;
+    /** @param {unknown} n @param {{min: number, max: number}} r */
+    const within = (n, r) => isFiniteNumber(n) && n >= r.min && n <= r.max;
+    if (!isNonEmptyString(f.elementId)) {
+      problems.push("floor.elementId must name an element");
+    } else {
+      const element = Array.isArray(m.elements) ? m.elements.find((e) => isRecord(e) && e.id === f.elementId) : undefined;
+      if (!isRecord(element)) problems.push(`floor.elementId "${String(f.elementId)}" is not an element id`);
+      else {
+        if (element.placement !== "geometry") problems.push(`floor.elementId "${String(f.elementId)}" must be placed as geometry (the athlete stands on it)`);
+        if (!themeKitFloorKinds.includes(/** @type {ThemeKitElementKind} */ (element.kind))) problems.push(`floor.elementId "${String(f.elementId)}" must be an element of kind ${themeKitFloorKinds.join(" or ")}`);
+      }
+    }
+    if (!themeKitFloorShapes.includes(/** @type {ThemeKitFloorShape} */ (f.shape))) problems.push(`floor.shape must be one of ${themeKitFloorShapes.join(", ")}`);
+    if (!within(f.radius, L.radius)) problems.push(`floor.radius must be ${L.radius.min} to ${L.radius.max} metres`);
+    if (!within(f.topHeight, L.topHeight)) problems.push(`floor.topHeight must be ${L.topHeight.min} to ${L.topHeight.max} metres from y = 0`);
+    if (f.rotates !== false) problems.push("floor.rotates must be false: the floor never rotates");
+    if (checkKeys(problems, "floor.trackJoin", f.trackJoin, ["bearing", "width"])) {
+      if (f.trackJoin.bearing !== L.trackJoinBearing) problems.push("floor.trackJoin.bearing must be 0: the playfield track meets the floor at north");
+      if (!within(f.trackJoin.width, L.trackJoinWidth)) problems.push(`floor.trackJoin.width must be ${L.trackJoinWidth.min} to ${L.trackJoinWidth.max} metres`);
+    }
+  }
+
   if (checkKeys(problems, "palette", m.palette, themeKitPaletteNames)) {
     for (const name of themeKitPaletteNames) {
       if (name in m.palette && !isHexColor(m.palette[name])) problems.push(`palette.${name} must be #RRGGBB`);
@@ -551,16 +631,20 @@ export function themeKitProblems(value) {
     }
   }
 
-  if (checkKeys(problems, "gameplay", m.gameplay, ["tokens"])) {
-    const tokens = m.gameplay.tokens;
-    if (!isRecord(tokens)) {
-      problems.push("gameplay.tokens must be an object");
-    } else {
-      for (const [name, token] of Object.entries(tokens)) {
-        if (!serializableThemeTokenNames.includes(/** @type {typeof serializableThemeTokenNames[number]} */ (name))) problems.push(`gameplay.tokens.${name} is not a gameplay theme token`);
-        else if (!isNonEmptyString(token) && !isFiniteNumber(token)) problems.push(`gameplay.tokens.${name} must be a string or number`);
+  if (isRecord(m.gameplay)) {
+    const g = m.gameplay;
+    for (const key of Object.keys(g)) {
+      if (!themeKitGameplayKeys.includes(/** @type {typeof themeKitGameplayKeys[number]} */ (key))) problems.push(`gameplay.${key} is not allowed: gameplay shapes (notes, arrows, equipment) are fixed across themes; a theme sets only gameplay.noteColors and gameplay.playfieldColor`);
+    }
+    for (const key of themeKitGameplayKeys) if (!(key in g)) problems.push(`missing key gameplay.${key}`);
+    if ("noteColors" in g && checkKeys(problems, "gameplay.noteColors", g.noteColors, ["left", "right"])) {
+      for (const hand of ["left", "right"]) {
+        if (hand in g.noteColors && !isHexColor(g.noteColors[hand])) problems.push(`gameplay.noteColors.${hand} must be #RRGGBB`);
       }
     }
+    if ("playfieldColor" in g && !isHexColor(g.playfieldColor)) problems.push("gameplay.playfieldColor must be #RRGGBB");
+  } else {
+    problems.push("gameplay must be an object");
   }
 
   if (!Array.isArray(m.verbs)) {

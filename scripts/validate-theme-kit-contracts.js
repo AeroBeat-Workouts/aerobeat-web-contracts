@@ -7,7 +7,11 @@ import {
   compareThemeKitVersions,
   isThemeKit,
   themeKitElementKinds,
+  themeKitFloorKinds,
+  themeKitFloorLimits,
+  themeKitFloorShapes,
   themeKitForbiddenKinds,
+  themeKitGameplayKeys,
   themeKitHudIcons,
   themeKitHudLevelSteps,
   themeKitHudParts,
@@ -15,6 +19,7 @@ import {
   themeKitMenuStyles,
   themeKitNameBlocklist,
   themeKitOccasionKinds,
+  themeKitPaletteNames,
   themeKitPlacements,
   themeKitProblems,
   themeKitQuest2Budget,
@@ -71,7 +76,12 @@ assert.equal(themeKitQuest2Budget.drawCalls, 80);
 assert.deepEqual({ ...themeKitQuest2Budget.heroAsset }, { triangles: 20_000, textureSize: 2048, gpuBytes: 8 * MiB });
 assert.equal(themeKitQuest2Budget.frameMs, 13.9);
 assert.equal(themeKitQuest2Budget.themeMs, 3);
-for (const frozen of [themeKitHudParts, themeKitHudStates, themeKitHudStates.iconButton, themeKitHudIcons, themeKitForbiddenKinds, themeKitElementKinds, themeKitVerbs, themeKitVerbDescriptions, themeKitVerbFallbacks, themeKitPlacements, themeKitMenuStyles, themeKitOccasionKinds, themeKitQuest2Budget, themeKitQuest2Budget.panorama, themeKitQuest2Budget.heroAsset, themeKitNameBlocklist]) {
+assert.deepEqual([...themeKitGameplayKeys], ["noteColors", "playfieldColor"]);
+assert.ok(!themeKitPaletteNames.some((n) => n === "leftHand" || n === "rightHand"), "note colours live only in gameplay.noteColors");
+assert.deepEqual([...themeKitFloorShapes], ["disc", "bubble", "platform", "custom"]);
+assert.deepEqual([...themeKitFloorKinds], ["structure", "terrain"]);
+assert.deepEqual(JSON.parse(JSON.stringify(themeKitFloorLimits)), { radius: { min: 0.75, max: 3 }, topHeight: { min: -0.1, max: 0.1 }, trackJoinWidth: { min: 0.5, max: 3 }, trackJoinBearing: 0 });
+for (const frozen of [themeKitHudParts, themeKitHudStates, themeKitHudStates.iconButton, themeKitHudIcons, themeKitForbiddenKinds, themeKitElementKinds, themeKitVerbs, themeKitVerbDescriptions, themeKitVerbFallbacks, themeKitPlacements, themeKitMenuStyles, themeKitOccasionKinds, themeKitQuest2Budget, themeKitQuest2Budget.panorama, themeKitQuest2Budget.heroAsset, themeKitNameBlocklist, themeKitGameplayKeys, themeKitPaletteNames, themeKitFloorShapes, themeKitFloorKinds, themeKitFloorLimits, themeKitFloorLimits.radius]) {
   assert.equal(Object.isFrozen(frozen), true);
 }
 assert.equal(subpath.isThemeKit, isThemeKit, "the subpath export and the root export are the same module");
@@ -80,14 +90,16 @@ assert.equal(compareThemeKitVersions("1.2.3", "1.2.3"), 0);
 assert.ok(compareThemeKitVersions("1.2.3", "1.3.0") < 0);
 
 // Both existing themes validate
-for (const name of ["frutiger-aero", "helvetica-aqua"]) {
+for (const name of ["frutiger-aero", "frutiger-aqua"]) {
   const kit = fixture(name);
   assert.deepEqual(themeKitProblems(kit), [], name);
   assert.equal(isThemeKit(kit), true);
   assert.equal(assertThemeKit(kit), kit);
 }
 assert.equal(fixture("frutiger-aero").menuStyle, "panels");
-assert.equal(fixture("helvetica-aqua").menuStyle, "bubbles");
+assert.equal(fixture("frutiger-aqua").menuStyle, "bubbles");
+assert.equal(fixture("frutiger-aero").floor.shape, "platform", "frutiger-aero stands on a white platform matching the monorail");
+assert.equal(fixture("frutiger-aqua").floor.shape, "bubble", "frutiger-aqua stands on a glass bubble platform");
 
 /**
  * @param {(kit: ReturnType<typeof makeKit>) => void} mutate
@@ -153,8 +165,8 @@ for (const kind of ["person", "human", "animal", "creature", "Animal"]) {
 rejects((k) => { k.elements[2].kind = "robot"; }, "elements[2].kind must be one of");
 {
   const kit = makeKit();
-  for (const e of kit.elements) delete e.kind;
-  assert.deepEqual(themeKitProblems(kit), [], "kind is optional");
+  for (const e of kit.elements) if (e.id !== kit.floor.elementId) delete e.kind;
+  assert.deepEqual(themeKitProblems(kit), [], "kind is optional (except on the floor element)");
 }
 
 // Gameplay HUD parts: required, no generic fallback
@@ -223,8 +235,54 @@ rejects((k) => { k.worldUi.menuDistance = [1.5, 2.5]; }, "worldUi.menuDistance")
 rejects((k) => { k.worldUi.eyeHeight = 1.7; }, "worldUi.eyeHeight");
 rejects((k) => { k.worldUi.textBacking = "none"; }, "worldUi.textBacking");
 rejects((k) => { k.worldUi.minContrast.normal = 3; }, "worldUi.minContrast.normal");
-rejects((k) => { k.gameplay.tokens.saberGlow = "#FFFFFF"; }, "gameplay.tokens.saberGlow is not a gameplay theme token");
-rejects((k) => { k.gameplay.tokens.leftHandColor = null; }, "gameplay.tokens.leftHandColor");
+rejects((k) => { k.palette.leftHand = "#1BC6C6"; }, "unknown key palette.leftHand");
+
+// Gameplay visuals are fixed: a theme sets colours only.
+rejects((k) => { delete k.gameplay; }, "missing key gameplay");
+rejects((k) => { k.gameplay = "blue"; }, "gameplay must be an object");
+rejects((k) => { delete k.gameplay.noteColors; }, "missing key gameplay.noteColors");
+rejects((k) => { delete k.gameplay.playfieldColor; }, "missing key gameplay.playfieldColor");
+for (const key of ["tokens", "noteShape", "arrowModel", "equipment", "leftHandColor"]) {
+  rejects((k) => { k.gameplay[key] = "x"; }, `gameplay.${key} is not allowed: gameplay shapes (notes, arrows, equipment) are fixed across themes`);
+}
+rejects((k) => { delete k.gameplay.noteColors.right; }, "missing key gameplay.noteColors.right");
+rejects((k) => { k.gameplay.noteColors.shape = "star"; }, "unknown key gameplay.noteColors.shape");
+rejects((k) => { k.gameplay.noteColors.left = "cyan"; }, "gameplay.noteColors.left must be #RRGGBB");
+rejects((k) => { k.gameplay.noteColors.right = "#FF7A3D80"; }, "gameplay.noteColors.right must be #RRGGBB");
+rejects((k) => { k.gameplay.playfieldColor = "#FFF"; }, "gameplay.playfieldColor must be #RRGGBB");
+
+// Theme floor: required, a non-rotating geometry structure or terrain the track runs onto from the north.
+rejects((k) => { delete k.floor; }, "missing key floor");
+rejects((k) => { k.floor = null; }, "floor must be an object");
+for (const key of ["elementId", "shape", "radius", "topHeight", "rotates", "trackJoin"]) {
+  rejects((k) => { delete k.floor[key]; }, `missing key floor.${key}`);
+}
+rejects((k) => { k.floor.spin = 0; }, "unknown key floor.spin");
+rejects((k) => { k.floor.elementId = ""; }, "floor.elementId must name an element");
+rejects((k) => { k.floor.elementId = "nowhere"; }, 'floor.elementId "nowhere" is not an element id');
+rejects((k) => { k.floor.elementId = "domes-and-city"; }, "must be placed as geometry");
+rejects((k) => { k.floor.elementId = "lagoon-and-pool"; }, "must be an element of kind structure or terrain");
+rejects((k) => { delete k.elements.find((e) => e.id === k.floor.elementId).kind; }, "must be an element of kind structure or terrain");
+rejects((k) => { k.floor.shape = "square"; }, "floor.shape must be one of disc, bubble, platform, custom");
+for (const radius of [0.74, 3.01, "1"]) rejects((k) => { k.floor.radius = radius; }, "floor.radius must be 0.75 to 3 metres");
+for (const topHeight of [-0.11, 0.11, null]) rejects((k) => { k.floor.topHeight = topHeight; }, "floor.topHeight must be -0.1 to 0.1");
+for (const rotates of [true, "false", 0]) rejects((k) => { k.floor.rotates = rotates; }, "floor.rotates must be false: the floor never rotates");
+rejects((k) => { k.floor.trackJoin = 0; }, "floor.trackJoin must be an object");
+rejects((k) => { k.floor.trackJoin.bearing = 90; }, "floor.trackJoin.bearing must be 0: the playfield track meets the floor at north");
+rejects((k) => { delete k.floor.trackJoin.width; }, "missing key floor.trackJoin.width");
+for (const width of [0.49, 3.5]) rejects((k) => { k.floor.trackJoin.width = width; }, "floor.trackJoin.width must be 0.5 to 3 metres");
+{
+  const kit = makeKit();
+  kit.elements.find((e) => e.id === kit.floor.elementId).kind = "terrain";
+  Object.assign(kit.floor, { shape: "custom", radius: 3, topHeight: -0.1 });
+  kit.floor.trackJoin.width = 0.5;
+  assert.deepEqual(themeKitProblems(kit), [], "terrain floors, custom shapes and the limit values are accepted");
+}
+for (const shape of themeKitFloorShapes) {
+  const kit = makeKit();
+  kit.floor.shape = shape;
+  assert.deepEqual(themeKitProblems(kit), [], `floor shape ${shape}`);
+}
 
 // Verbs
 rejects((k) => { k.verbs.push({ name: "catch", version: 1, fallback: "off" }); }, '"catch" is not in the verb registry');
