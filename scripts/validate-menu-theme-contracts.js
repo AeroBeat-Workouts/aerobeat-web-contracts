@@ -121,7 +121,7 @@ rejects((t) => { t.environment = { sky: { kind: "shader" } }; }, "environment.sk
 rejects((t) => { t.environment = { sky: { kind: "shader", material: noop }, build: 1 }; }, "environment.build");
 rejects((t) => { t.environment = { sky: { kind: "shader", material: noop }, update: "x" }; }, "environment.update");
 rejects((t) => { t.environment = { sky: { kind: "shader", material: noop }, backdrop: noop }; }, "unknown key environment.backdrop");
-rejects((t) => { t.id = "Helvetica Aqua"; }, "id must be kebab-case");
+rejects((t) => { t.id = "Frutiger Aqua"; }, "id must be kebab-case");
 rejects((t) => { t.name = ""; }, "name");
 rejects((t) => { t.extra = true; }, "unknown key extra");
 rejects((t) => { t.palette = { ink: "#0b4566", accent: "red" }; }, "palette.accent must be #RRGGBB");
