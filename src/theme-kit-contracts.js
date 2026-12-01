@@ -168,7 +168,7 @@ export const themeKitFloorKinds = Object.freeze(/** @type {ThemeKitElementKind[]
  * playfield track always meets the floor at bearing 0 (north).
  */
 export const themeKitFloorLimits = Object.freeze({
-  radius: Object.freeze({ min: 0.75, max: 3 }),
+  radius: Object.freeze({ min: 0.9, max: 3 }),
   topHeight: Object.freeze({ min: -0.1, max: 0.1 }),
   trackJoinWidth: Object.freeze({ min: 0.5, max: 3 }),
   trackJoinBearing: 0
@@ -224,10 +224,12 @@ export const themeKitNameBlocklist = Object.freeze([
  * @typedef {Object} ThemeKitFloor
  * @property {string} elementId Id of a geometry element of kind structure or terrain.
  * @property {ThemeKitFloorShape} shape
- * @property {number} radius Metres, 0.75 to 3.
+ * @property {number} radius Metres, 0.9 to 3.
  * @property {number} topHeight Floor top relative to y = 0, metres, -0.1 to 0.1.
  * @property {false} rotates The floor never rotates.
- * @property {{bearing: 0, width: number}} trackJoin Where the track meets the floor: north, 0.5 to 3 m wide.
+ * @property {{bearing: 0, width: number}} trackJoin Where the track meets the floor: always north (bearing 0).
+ *   `width` is in metres (0.5 to 3, usually 1.2); the renderer clamps the track to this width and
+ *   ramps it down onto the floor's north edge.
  */
 
 /**

@@ -80,7 +80,7 @@ assert.deepEqual([...themeKitGameplayKeys], ["noteColors", "playfieldColor"]);
 assert.ok(!themeKitPaletteNames.some((n) => n === "leftHand" || n === "rightHand"), "note colours live only in gameplay.noteColors");
 assert.deepEqual([...themeKitFloorShapes], ["disc", "bubble", "platform", "custom"]);
 assert.deepEqual([...themeKitFloorKinds], ["structure", "terrain"]);
-assert.deepEqual(JSON.parse(JSON.stringify(themeKitFloorLimits)), { radius: { min: 0.75, max: 3 }, topHeight: { min: -0.1, max: 0.1 }, trackJoinWidth: { min: 0.5, max: 3 }, trackJoinBearing: 0 });
+assert.deepEqual(JSON.parse(JSON.stringify(themeKitFloorLimits)), { radius: { min: 0.9, max: 3 }, topHeight: { min: -0.1, max: 0.1 }, trackJoinWidth: { min: 0.5, max: 3 }, trackJoinBearing: 0 });
 for (const frozen of [themeKitHudParts, themeKitHudStates, themeKitHudStates.iconButton, themeKitHudIcons, themeKitForbiddenKinds, themeKitElementKinds, themeKitVerbs, themeKitVerbDescriptions, themeKitVerbFallbacks, themeKitPlacements, themeKitMenuStyles, themeKitOccasionKinds, themeKitQuest2Budget, themeKitQuest2Budget.panorama, themeKitQuest2Budget.heroAsset, themeKitNameBlocklist, themeKitGameplayKeys, themeKitPaletteNames, themeKitFloorShapes, themeKitFloorKinds, themeKitFloorLimits, themeKitFloorLimits.radius]) {
   assert.equal(Object.isFrozen(frozen), true);
 }
@@ -264,7 +264,12 @@ rejects((k) => { k.floor.elementId = "domes-and-city"; }, "must be placed as geo
 rejects((k) => { k.floor.elementId = "lagoon-and-pool"; }, "must be an element of kind structure or terrain");
 rejects((k) => { delete k.elements.find((e) => e.id === k.floor.elementId).kind; }, "must be an element of kind structure or terrain");
 rejects((k) => { k.floor.shape = "square"; }, "floor.shape must be one of disc, bubble, platform, custom");
-for (const radius of [0.74, 3.01, "1"]) rejects((k) => { k.floor.radius = radius; }, "floor.radius must be 0.75 to 3 metres");
+for (const radius of [0.75, 0.89, 3.01, "1"]) rejects((k) => { k.floor.radius = radius; }, "floor.radius must be 0.9 to 3 metres");
+{
+  const kit = makeKit();
+  kit.floor.radius = 0.9;
+  assert.deepEqual(themeKitProblems(kit), [], "floor radius 0.9 m is the minimum");
+}
 for (const topHeight of [-0.11, 0.11, null]) rejects((k) => { k.floor.topHeight = topHeight; }, "floor.topHeight must be -0.1 to 0.1");
 for (const rotates of [true, "false", 0]) rejects((k) => { k.floor.rotates = rotates; }, "floor.rotates must be false: the floor never rotates");
 rejects((k) => { k.floor.trackJoin = 0; }, "floor.trackJoin must be an object");

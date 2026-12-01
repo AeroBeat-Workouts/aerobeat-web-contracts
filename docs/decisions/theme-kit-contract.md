@@ -38,7 +38,9 @@ Note, arrow and equipment shapes are always AeroBeat's own. A theme may not chan
 
 All three colours are required and must be `#RRGGBB`. Any other key under `gameplay` (for example the old `tokens`, a note shape or an equipment model) is a problem whose message says gameplay shapes are fixed (`themeKitGameplayKeys` lists the allowed keys).
 
-**Songs no longer set colours.** Per-song note colours are replaced by the active theme's `gameplay.noteColors`.
+**Songs no longer set colours.** Per-song note colours are replaced by the active theme's `gameplay.noteColors`; songs no longer stamp colours on their notes.
+
+The renderer applies these colours through `renderer.setGameplayTheme`: it maps `gameplay.noteColors.left` and `.right` onto the left- and right-hand notes, and `gameplay.playfieldColor` onto the playfield track.
 
 `gameplay.noteColors` is the only source of note colours: `leftHand` and `rightHand` were removed from `palette` so the two cannot disagree. The other palette colours (`guard`, `obstacle`, `receptor`, ...) stay.
 
@@ -52,11 +54,14 @@ Every theme has a floor: a platform under the athlete. It grounds the athlete in
 
 - `elementId` names an `elements` entry with `placement: "geometry"` and `kind` `structure` or `terrain` (`themeKitFloorKinds`). The athlete stands on it, so it is real geometry, never a painting.
 - `shape` is `disc`, `bubble`, `platform` or `custom` (`themeKitFloorShapes`).
-- `radius` is 0.75 to 3 m; `topHeight` is the floor top relative to y = 0, -0.1 to 0.1 m (`themeKitFloorLimits`).
+- `radius` is 0.9 to 3 m; `topHeight` is the floor top relative to y = 0, -0.1 to 0.1 m (`themeKitFloorLimits`).
 - `rotates` must be `false`: the floor never rotates.
-- `trackJoin.bearing` must be 0: the playfield track always meets the floor at north. `trackJoin.width` is 0.5 to 3 m.
+- `trackJoin.bearing` must be 0: the playfield track always meets the floor at north.
+- `trackJoin.width` is in metres, 0.5 to 3; the default and both examples use 1.2. The renderer clamps the track to this width and ramps it down onto the floor's north edge.
 
-The examples: frutiger-aero stands on a white platform in the monorail deck style; frutiger-aqua stands on a non-rotating clear-glass disc floating on the sea. Both use radius 1.0 m, topHeight 0 and a 1.2 m track join: provisional defaults until the VR gameplay Lead confirms the floor numbers. Colours come from the menu themes Lead.
+The VR gameplay renderer reads `floor.radius`, `floor.topHeight` and `floor.trackJoin`.
+
+The examples: frutiger-aero stands on a white platform in the monorail deck style; frutiger-aqua stands on a non-rotating clear-glass disc floating on the sea. Both use radius 1.0 m, topHeight 0 and a 1.2 m track join (confirmed by the VR gameplay Lead). Colours come from the menu themes Lead.
 
 ## Gameplay HUD parts
 
