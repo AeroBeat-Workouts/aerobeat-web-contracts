@@ -100,44 +100,160 @@
   },
   "hud": {
     "panel": {
-      "fill": "#F6F9FCB3",
-      "stroke": "#2EC9CF",
-      "ink": "#0B4566",
-      "radius": 0.04,
-      "fontSize": 0.05,
-      "glow": "#2EC9CF"
-    },
-    "button": {
-      "fill": "#FFD978",
-      "stroke": "#2EC9CF",
+      "fill": "#FFFFFFF2",
+      "stroke": "#0B4566",
       "ink": "#0B4566",
       "radius": 0.03,
-      "fontSize": 0.045,
-      "glow": "#2EC9CF"
+      "fontSize": 0.022,
+      "glow": null,
+      "states": {
+        "stepUp": {
+          "glow": "#FFD978"
+        },
+        "dimmed": {
+          "fill": "#FFFFFF99",
+          "ink": "#0B456680"
+        }
+      }
     },
-    "timeline": {
-      "fill": "#F6F9FCB3",
-      "stroke": "#2EC9CF",
+    "header": {
+      "fill": "#00000000",
+      "stroke": "#00000000",
       "ink": "#0B4566",
       "radius": 0.01,
-      "fontSize": 0.035,
-      "glow": null
+      "fontSize": 0.026,
+      "glow": null,
+      "states": {
+        "paused": {
+          "stroke": "#2EC9CF"
+        },
+        "scoreChanged": {
+          "glow": "#FFD978"
+        }
+      }
     },
     "row": {
-      "fill": "#F6F9FCB3",
-      "stroke": "#2EC9CF",
-      "ink": "#0B4566",
-      "radius": 0.02,
-      "fontSize": 0.04,
-      "glow": null
-    },
-    "pips": {
-      "fill": "#FFD978",
-      "stroke": "#2EC9CF",
+      "fill": "#FFFFFF00",
+      "stroke": "#0B456633",
       "ink": "#0B4566",
       "radius": 0.012,
-      "fontSize": 0.03,
-      "glow": "#2EC9CF"
+      "fontSize": 0.02,
+      "glow": null,
+      "states": {
+        "played": {
+          "ink": "#0B456699"
+        }
+      }
+    },
+    "rowActive": {
+      "fill": "#2EC9CF1A",
+      "stroke": "#2EC9CF",
+      "ink": "#0B4566",
+      "radius": 0.016,
+      "fontSize": 0.024,
+      "glow": null,
+      "states": {
+        "paused": {
+          "stroke": "#2EC9CF80"
+        }
+      }
+    },
+    "timeline": {
+      "track": {
+        "fill": "#0B45661F",
+        "stroke": "#0B456633",
+        "ink": "#0B4566",
+        "radius": 0.004,
+        "fontSize": 0.016,
+        "glow": null
+      },
+      "fill": {
+        "fill": "#FFD978",
+        "stroke": "#FFFFFFCC",
+        "ink": "#0B4566",
+        "radius": 0.004,
+        "fontSize": 0.016,
+        "glow": null
+      },
+      "head": {
+        "fill": "#FFFFFF",
+        "stroke": "#0B4566",
+        "ink": "#0B4566",
+        "radius": 0.006,
+        "fontSize": 0.016,
+        "glow": "#FFD978",
+        "states": {
+          "paused": {
+            "glow": null
+          }
+        }
+      }
+    },
+    "level": {
+      "step": {
+        "fill": "#FFFFFF66",
+        "stroke": "#2EC9CF99",
+        "ink": "#0B4566",
+        "radius": 0.006,
+        "fontSize": 0.016,
+        "glow": null,
+        "states": {
+          "on": {
+            "fill": "#FFD978"
+          }
+        }
+      },
+      "indicator": {
+        "fill": "#FFD978",
+        "stroke": "#FFFFFFCC",
+        "ink": "#0B4566",
+        "radius": 0.01,
+        "fontSize": 0.016,
+        "glow": null,
+        "states": {
+          "stepUp": {
+            "glow": "#FFD978"
+          },
+          "stepDown": {
+            "fill": "#FFD97866"
+          }
+        }
+      }
+    },
+    "iconButton": {
+      "fill": "#FFFFFF4D",
+      "stroke": "#2EC9CFB3",
+      "ink": "#0B4566",
+      "radius": 0.018,
+      "fontSize": 0.014,
+      "glow": null,
+      "states": {
+        "hover": {
+          "fill": "#FFFFFF80"
+        },
+        "hold": {
+          "glow": "#FFD978"
+        },
+        "selected": {
+          "glow": "#2EC9CF"
+        },
+        "accent": {
+          "fill": "#FFD978"
+        },
+        "disabled": {
+          "ink": "#0B456659"
+        }
+      }
+    },
+    "icons": {
+      "pause": "builtin",
+      "resume": "builtin",
+      "calibrate": "builtin",
+      "volume": "builtin",
+      "volumeMuted": "builtin",
+      "fullscreen": "builtin",
+      "exitVr": "builtin",
+      "recenter": "builtin"
     }
   },
   "gameplay": {

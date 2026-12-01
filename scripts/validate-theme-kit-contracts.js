@@ -8,7 +8,10 @@ import {
   isThemeKit,
   themeKitElementKinds,
   themeKitForbiddenKinds,
+  themeKitHudIcons,
+  themeKitHudLevelSteps,
   themeKitHudParts,
+  themeKitHudStates,
   themeKitMenuStyles,
   themeKitNameBlocklist,
   themeKitOccasionKinds,
@@ -40,7 +43,21 @@ assert.match(themeKitVerbDescriptions.spin, /spin it with a flick \(inertia\)/u)
 assert.deepEqual(Object.keys(themeKitVerbDescriptions), Object.keys(themeKitVerbs), "every registered verb is described");
 assert.deepEqual([...themeKitVerbFallbacks], ["off", "ambient"]);
 assert.deepEqual([...themeKitPlacements], ["skybox", "geometry", "impostor"]);
-assert.deepEqual([...themeKitHudParts], ["panel", "button", "timeline", "row", "pips"]);
+assert.deepEqual([...themeKitHudParts], ["panel", "header", "row", "rowActive", "timeline", "level", "iconButton", "icons"]);
+assert.deepEqual(JSON.parse(JSON.stringify(themeKitHudStates)), {
+  panel: ["idle", "stepUp", "dimmed"],
+  header: ["idle", "paused", "scoreChanged"],
+  row: ["upcoming", "played"],
+  rowActive: ["playing", "paused"],
+  "timeline.track": ["playing", "paused"],
+  "timeline.fill": ["playing", "paused"],
+  "timeline.head": ["playing", "paused"],
+  "level.step": ["off", "on"],
+  "level.indicator": ["idle", "stepUp", "stepDown"],
+  iconButton: ["idle", "hover", "hold", "selected", "accent", "disabled"]
+});
+assert.deepEqual([...themeKitHudIcons], ["pause", "resume", "calibrate", "volume", "volumeMuted", "fullscreen", "exitVr", "recenter"]);
+assert.equal(themeKitHudLevelSteps, 5);
 assert.deepEqual([...themeKitForbiddenKinds], ["person", "human", "animal", "creature"]);
 assert.ok(!themeKitElementKinds.some((k) => themeKitForbiddenKinds.includes(k)), "no allowed kind is forbidden");
 assert.deepEqual([...themeKitMenuStyles], ["bubbles", "panels"]);
@@ -54,7 +71,7 @@ assert.equal(themeKitQuest2Budget.drawCalls, 80);
 assert.deepEqual({ ...themeKitQuest2Budget.heroAsset }, { triangles: 20_000, textureSize: 2048, gpuBytes: 8 * MiB });
 assert.equal(themeKitQuest2Budget.frameMs, 13.9);
 assert.equal(themeKitQuest2Budget.themeMs, 3);
-for (const frozen of [themeKitHudParts, themeKitForbiddenKinds, themeKitElementKinds, themeKitVerbs, themeKitVerbDescriptions, themeKitVerbFallbacks, themeKitPlacements, themeKitMenuStyles, themeKitOccasionKinds, themeKitQuest2Budget, themeKitQuest2Budget.panorama, themeKitQuest2Budget.heroAsset, themeKitNameBlocklist]) {
+for (const frozen of [themeKitHudParts, themeKitHudStates, themeKitHudStates.iconButton, themeKitHudIcons, themeKitForbiddenKinds, themeKitElementKinds, themeKitVerbs, themeKitVerbDescriptions, themeKitVerbFallbacks, themeKitPlacements, themeKitMenuStyles, themeKitOccasionKinds, themeKitQuest2Budget, themeKitQuest2Budget.panorama, themeKitQuest2Budget.heroAsset, themeKitNameBlocklist]) {
   assert.equal(Object.isFrozen(frozen), true);
 }
 assert.equal(subpath.isThemeKit, isThemeKit, "the subpath export and the root export are the same module");
@@ -143,25 +160,51 @@ rejects((k) => { k.elements[2].kind = "robot"; }, "elements[2].kind must be one 
 // Gameplay HUD parts: required, no generic fallback
 rejects((k) => { delete k.hud; }, "missing key hud");
 rejects((k) => { k.hud = {}; }, "missing key hud.panel");
-for (const part of ["panel", "button", "timeline", "row", "pips"]) {
+for (const part of themeKitHudParts) {
   rejects((k) => { delete k.hud[part]; }, `missing key hud.${part}`);
 }
-rejects((k) => { delete k.hud.pips.glow; }, "missing key hud.pips.glow");
-rejects((k) => { k.hud.extra = k.hud.panel; }, "unknown key hud.extra");
+rejects((k) => { k.hud.pips = k.hud.panel; }, "unknown key hud.pips");
+rejects((k) => { delete k.hud.timeline.head; }, "missing key hud.timeline.head");
+rejects((k) => { k.hud.timeline.glow = null; }, "unknown key hud.timeline.glow");
+rejects((k) => { delete k.hud.level.step; }, "missing key hud.level.step");
+rejects((k) => { delete k.hud.iconButton.glow; }, "missing key hud.iconButton.glow");
 rejects((k) => { k.hud.row.shadow = 1; }, "unknown key hud.row.shadow");
 rejects((k) => { k.hud.panel.fill = "white"; }, "hud.panel.fill must be #RRGGBB or #RRGGBBAA");
-rejects((k) => { k.hud.button.ink = "#FFF"; }, "hud.button.ink");
-rejects((k) => { k.hud.timeline.stroke = "#0B3470C"; }, "hud.timeline.stroke");
+rejects((k) => { k.hud.header.ink = "#FFF"; }, "hud.header.ink");
+rejects((k) => { k.hud.timeline.track.stroke = "#0B3470C"; }, "hud.timeline.track.stroke");
 rejects((k) => { k.hud.panel.radius = -1; }, "hud.panel.radius");
 rejects((k) => { k.hud.row.fontSize = 0; }, "hud.row.fontSize");
-rejects((k) => { k.hud.pips.glow = "#FFD23F80"; }, "hud.pips.glow must be #RRGGBB or null");
+rejects((k) => { k.hud.level.indicator.glow = "#FFD23F80"; }, "hud.level.indicator.glow must be #RRGGBB or null");
 rejects((k) => { k.hud.panel.texture = ""; }, "hud.panel.texture");
+// Per-state overrides: only the slot's own states, only style fields, valid values.
+rejects((k) => { k.hud.panel.states.hover = { glow: null }; }, "hud.panel.states.hover is not a state of hud.panel");
+rejects((k) => { k.hud.level.step.states.stepUp = { glow: null }; }, "hud.level.step.states.stepUp is not a state");
+rejects((k) => { k.hud.iconButton.states.accent = {}; }, "hud.iconButton.states.accent must override at least one style field");
+rejects((k) => { k.hud.iconButton.states.hold.label = "Hold"; }, "unknown key hud.iconButton.states.hold.label");
+rejects((k) => { k.hud.timeline.head.states.paused = { glow: "gold" }; }, "hud.timeline.head.states.paused.glow");
+rejects((k) => { k.hud.rowActive.states = []; }, "hud.rowActive.states must be an object");
+// Icons: every icon, each a URL or "builtin".
+for (const icon of themeKitHudIcons) {
+  rejects((k) => { delete k.hud.icons[icon]; }, `missing key hud.icons.${icon}`);
+}
+rejects((k) => { k.hud.icons.volumeMuted = ""; }, 'hud.icons.volumeMuted must be an image URL or "builtin"');
+rejects((k) => { k.hud.icons.skip = "builtin"; }, "unknown key hud.icons.skip");
 {
   const kit = makeKit();
   kit.hud.panel.texture = "assets/hud/frosted-panel.webp";
-  kit.hud.button.fill = "#FFD23F";
-  kit.hud.button.glow = null;
-  assert.deepEqual(themeKitProblems(kit), [], "texture is optional; alpha is optional; glow may be null");
+  kit.hud.icons.calibrate = "assets/hud/icon-calibrate.svg";
+  kit.hud.row = { fill: "#FFFFFF", stroke: "#0B3470", ink: "#0B3470", radius: 0, fontSize: 0.02, glow: null };
+  kit.hud.iconButton.states = { idle: { texture: "assets/hud/disc.webp" }, disabled: { fill: "#FFFFFF14" } };
+  assert.deepEqual(themeKitProblems(kit), [], "texture, icon URLs and states are optional; any declared state may override");
+}
+{
+  const kit = makeKit();
+  for (const [slot, states] of Object.entries(themeKitHudStates)) {
+    const [part, sub] = slot.split(".");
+    const target = sub ? kit.hud[part][sub] : kit.hud[part];
+    target.states = Object.fromEntries(states.map((state) => [state, { glow: null }]));
+  }
+  assert.deepEqual(themeKitProblems(kit), [], "every listed state is accepted on its slot");
 }
 
 // Environment

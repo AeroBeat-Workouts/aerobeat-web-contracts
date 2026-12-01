@@ -124,44 +124,164 @@
   },
   "hud": {
     "panel": {
-      "fill": "#F7FBFFCC",
-      "stroke": "#A6E6FF",
-      "ink": "#0B3470",
-      "radius": 0.04,
-      "fontSize": 0.05,
-      "glow": "#A6E6FF"
-    },
-    "button": {
-      "fill": "#FFD23F",
-      "stroke": "#A6E6FF",
-      "ink": "#0B3470",
+      "fill": "#F7FBFF59",
+      "stroke": "#FFFFFFB3",
+      "ink": "#FFFFFF",
       "radius": 0.03,
-      "fontSize": 0.045,
-      "glow": "#A6E6FF"
+      "fontSize": 0.022,
+      "glow": null,
+      "states": {
+        "stepUp": {
+          "glow": "#A6E6FF"
+        },
+        "dimmed": {
+          "fill": "#F7FBFF26",
+          "ink": "#FFFFFF80"
+        }
+      }
     },
-    "timeline": {
-      "fill": "#F7FBFFCC",
-      "stroke": "#A6E6FF",
-      "ink": "#0B3470",
+    "header": {
+      "fill": "#00000000",
+      "stroke": "#00000000",
+      "ink": "#FFFFFF",
       "radius": 0.01,
-      "fontSize": 0.035,
-      "glow": null
+      "fontSize": 0.026,
+      "glow": null,
+      "states": {
+        "paused": {
+          "stroke": "#FFD23F"
+        },
+        "scoreChanged": {
+          "glow": "#FFD23F"
+        }
+      }
     },
     "row": {
-      "fill": "#F7FBFFCC",
-      "stroke": "#A6E6FF",
-      "ink": "#0B3470",
-      "radius": 0.02,
-      "fontSize": 0.04,
-      "glow": null
-    },
-    "pips": {
-      "fill": "#FFD23F",
-      "stroke": "#A6E6FF",
-      "ink": "#0B3470",
+      "fill": "#FFFFFF1A",
+      "stroke": "#FFFFFF33",
+      "ink": "#FFFFFF",
       "radius": 0.012,
-      "fontSize": 0.03,
-      "glow": "#A6E6FF"
+      "fontSize": 0.02,
+      "glow": null,
+      "states": {
+        "played": {
+          "ink": "#FFFFFFA6"
+        }
+      }
+    },
+    "rowActive": {
+      "fill": "#FFFFFF40",
+      "stroke": "#FFFFFF99",
+      "ink": "#FFFFFF",
+      "radius": 0.016,
+      "fontSize": 0.024,
+      "glow": null,
+      "states": {
+        "paused": {
+          "fill": "#FFFFFF2E"
+        }
+      }
+    },
+    "timeline": {
+      "track": {
+        "fill": "#0B347040",
+        "stroke": "#FFFFFF4D",
+        "ink": "#FFFFFF",
+        "radius": 0.004,
+        "fontSize": 0.016,
+        "glow": null
+      },
+      "fill": {
+        "fill": "#1E5BD6",
+        "stroke": "#FFFFFF80",
+        "ink": "#FFFFFF",
+        "radius": 0.004,
+        "fontSize": 0.016,
+        "glow": null
+      },
+      "head": {
+        "fill": "#FFFFFF",
+        "stroke": "#FFFFFF",
+        "ink": "#0B3470",
+        "radius": 0.006,
+        "fontSize": 0.016,
+        "glow": "#A6E6FF",
+        "states": {
+          "paused": {
+            "glow": null
+          }
+        }
+      }
+    },
+    "level": {
+      "step": {
+        "fill": "#FFFFFF26",
+        "stroke": "#FFFFFF66",
+        "ink": "#FFFFFF",
+        "radius": 0.006,
+        "fontSize": 0.016,
+        "glow": null,
+        "states": {
+          "on": {
+            "fill": "#FFD23F",
+            "stroke": "#FFFFFFCC"
+          }
+        }
+      },
+      "indicator": {
+        "fill": "#FFD23F",
+        "stroke": "#FFFFFFCC",
+        "ink": "#0B3470",
+        "radius": 0.01,
+        "fontSize": 0.016,
+        "glow": null,
+        "states": {
+          "stepUp": {
+            "glow": "#A6E6FF"
+          },
+          "stepDown": {
+            "fill": "#FFD23F66"
+          }
+        }
+      }
+    },
+    "iconButton": {
+      "fill": "#FFFFFF33",
+      "stroke": "#FFFFFF99",
+      "ink": "#FFFFFF",
+      "radius": 0.018,
+      "fontSize": 0.014,
+      "glow": null,
+      "states": {
+        "hover": {
+          "fill": "#FFFFFF59"
+        },
+        "hold": {
+          "glow": "#A6E6FF"
+        },
+        "selected": {
+          "fill": "#FFFFFF80",
+          "glow": "#FFFFFF"
+        },
+        "accent": {
+          "fill": "#FFD23F",
+          "ink": "#0B3470"
+        },
+        "disabled": {
+          "ink": "#FFFFFF59",
+          "fill": "#FFFFFF14"
+        }
+      }
+    },
+    "icons": {
+      "pause": "builtin",
+      "resume": "builtin",
+      "calibrate": "builtin",
+      "volume": "builtin",
+      "volumeMuted": "builtin",
+      "fullscreen": "builtin",
+      "exitVr": "builtin",
+      "recenter": "builtin"
     }
   },
   "gameplay": {

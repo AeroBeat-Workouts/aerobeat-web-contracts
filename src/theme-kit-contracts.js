@@ -91,11 +91,48 @@ export const themeKitElementKinds = Object.freeze(["terrain", "water", "sky", "s
 export const themeKitForbiddenKinds = Object.freeze(["person", "human", "animal", "creature"]);
 
 /**
- * Gameplay HUD parts every theme styles. There is no generic fallback.
- * @typedef {"panel" | "button" | "timeline" | "row" | "pips"} ThemeKitHudPartName
+ * Gameplay HUD parts every theme supplies (the in-song panel from the athlete score plan:
+ * `aerobeat-web-assembly/design/gameplay-hud-proposal/README.md`). There is no generic fallback.
+ * - `panel`: the panel surface.
+ * - `header`: playlist name, "song n of N", athlete score badge.
+ * - `row`: one playlist row; `rowActive`: the current song's row (holds timeline and level).
+ * - `timeline`: progress, styled as `track`, `fill` and `head`.
+ * - `level`: the five-step level indicator, styled as `step` (each step) and `indicator`.
+ * - `iconButton`: a round button with an icon and a label.
+ * - `icons`: the icon set, drawn in the button's ink.
+ * @typedef {"panel" | "header" | "row" | "rowActive" | "timeline" | "level" | "iconButton" | "icons"} ThemeKitHudPartName
  */
 /** @type {readonly ThemeKitHudPartName[]} */
-export const themeKitHudParts = Object.freeze(["panel", "button", "timeline", "row", "pips"]);
+export const themeKitHudParts = Object.freeze(["panel", "header", "row", "rowActive", "timeline", "level", "iconButton", "icons"]);
+
+/**
+ * Every styled HUD slot (its path inside `hud`) and the states it may override. A slot is one
+ * style plus optional `states: {<state>: partial style}`.
+ * @type {Readonly<Record<string, readonly string[]>>}
+ */
+export const themeKitHudStates = Object.freeze({
+  panel: Object.freeze(["idle", "stepUp", "dimmed"]),
+  header: Object.freeze(["idle", "paused", "scoreChanged"]),
+  row: Object.freeze(["upcoming", "played"]),
+  rowActive: Object.freeze(["playing", "paused"]),
+  "timeline.track": Object.freeze(["playing", "paused"]),
+  "timeline.fill": Object.freeze(["playing", "paused"]),
+  "timeline.head": Object.freeze(["playing", "paused"]),
+  "level.step": Object.freeze(["off", "on"]),
+  "level.indicator": Object.freeze(["idle", "stepUp", "stepDown"]),
+  iconButton: Object.freeze(["idle", "hover", "hold", "selected", "accent", "disabled"])
+});
+
+/** Number of steps in the level indicator (no difficulty names). */
+export const themeKitHudLevelSteps = 5;
+
+/**
+ * Icons every theme supplies in `hud.icons`: a URL, or `"builtin"` for the client's own glyph
+ * drawn in the button's ink.
+ * @typedef {"pause" | "resume" | "calibrate" | "volume" | "volumeMuted" | "fullscreen" | "exitVr" | "recenter"} ThemeKitHudIconName
+ */
+/** @type {readonly ThemeKitHudIconName[]} */
+export const themeKitHudIcons = Object.freeze(["pause", "resume", "calibrate", "volume", "volumeMuted", "fullscreen", "exitVr", "recenter"]);
 
 /** Palette colour names every manifest fills in. */
 export const themeKitPaletteNames = Object.freeze(/** @type {const} */ ([
@@ -147,8 +184,8 @@ export const themeKitNameBlocklist = Object.freeze([
  */
 
 /**
- * Style of one gameplay HUD part.
- * @typedef {Object} ThemeKitHudPart
+ * Style of one gameplay HUD slot.
+ * @typedef {Object} ThemeKitHudStyle
  * @property {string} fill `#RRGGBB` or `#RRGGBBAA`.
  * @property {string} stroke `#RRGGBB` or `#RRGGBBAA`.
  * @property {string} ink Text and icon colour, `#RRGGBB` or `#RRGGBBAA`.
@@ -156,6 +193,24 @@ export const themeKitNameBlocklist = Object.freeze([
  * @property {number} fontSize Font size (same unit as radius).
  * @property {string | null} glow `#RRGGBB` glow colour, or null for none.
  * @property {string} [texture] Optional texture URL.
+ */
+
+/**
+ * One styled HUD slot: its base style plus optional per-state overrides of any style field
+ * (state names from `themeKitHudStates`).
+ * @typedef {ThemeKitHudStyle & {states?: Readonly<Record<string, Partial<ThemeKitHudStyle>>>}} ThemeKitHudSlot
+ */
+
+/**
+ * @typedef {Object} ThemeKitHud
+ * @property {ThemeKitHudSlot} panel
+ * @property {ThemeKitHudSlot} header
+ * @property {ThemeKitHudSlot} row
+ * @property {ThemeKitHudSlot} rowActive
+ * @property {{track: ThemeKitHudSlot, fill: ThemeKitHudSlot, head: ThemeKitHudSlot}} timeline
+ * @property {{step: ThemeKitHudSlot, indicator: ThemeKitHudSlot}} level
+ * @property {ThemeKitHudSlot} iconButton
+ * @property {Readonly<Record<ThemeKitHudIconName, string>>} icons URL or "builtin" per icon.
  */
 
 /**
@@ -209,7 +264,7 @@ export const themeKitNameBlocklist = Object.freeze([
  * @property {{family: string, weights: readonly number[], url: string, licence: string}} typography
  * @property {ThemeKitMenuStyle} menuStyle
  * @property {{menuDistance: readonly [number, number], eyeHeight: number, textBacking: "panel" | "mat", minContrast: {normal: number, large: number}}} worldUi
- * @property {Readonly<Record<ThemeKitHudPartName, ThemeKitHudPart>>} hud Styled gameplay HUD parts (required, no fallback).
+ * @property {ThemeKitHud} hud Styled gameplay HUD parts (required, no fallback; layout pending Derrick's approval).
  * @property {{tokens: Readonly<Record<string, string | number>>}} gameplay Gameplay theme tokens (names from `serializableThemeTokenNames`).
  * @property {readonly ThemeKitVerb[]} verbs
  * @property {{measured: ThemeKitMeasuredBudget}} budget
@@ -302,6 +357,49 @@ function checkKeys(problems, path, value, keys) {
   for (const key of Object.keys(value)) if (!keys.includes(key)) problems.push(`unknown key ${path}.${key}`);
   for (const key of keys) if (!(key in value)) problems.push(`missing key ${path}.${key}`);
   return true;
+}
+
+/**
+ * Checks the style fields that are present (a slot's base style or a state override).
+ * @param {string[]} problems
+ * @param {string} path
+ * @param {Readonly<Record<string, unknown>>} h
+ */
+function hudStyleFieldProblems(problems, path, h) {
+  for (const color of ["fill", "stroke", "ink"]) {
+    if (color in h && !isHexColorAlpha(h[color])) problems.push(`${path}.${color} must be #RRGGBB or #RRGGBBAA`);
+  }
+  if ("radius" in h && !(isFiniteNumber(h.radius) && h.radius >= 0)) problems.push(`${path}.radius must be a number >= 0`);
+  if ("fontSize" in h && !isPositive(h.fontSize)) problems.push(`${path}.fontSize must be a positive number`);
+  if ("glow" in h && h.glow !== null && !isHexColor(h.glow)) problems.push(`${path}.glow must be #RRGGBB or null`);
+  if ("texture" in h && !isNonEmptyString(h.texture)) problems.push(`${path}.texture must be a URL when present`);
+}
+
+const hudStyleKeys = Object.freeze(["fill", "stroke", "ink", "radius", "fontSize", "glow"]);
+
+/**
+ * Checks one HUD slot: a full style, optional texture, optional per-state overrides.
+ * @param {string[]} problems
+ * @param {string} path
+ * @param {unknown} value
+ * @param {readonly string[]} states Allowed state names.
+ */
+function hudSlotProblems(problems, path, value, states) {
+  if (!isRecord(value)) { problems.push(`${path} must be an object`); return; }
+  const keys = [...hudStyleKeys, ...["texture", "states"].filter((k) => k in value)];
+  checkKeys(problems, path, value, keys);
+  hudStyleFieldProblems(problems, path, value);
+  if (!("states" in value)) return;
+  if (!isRecord(value.states)) { problems.push(`${path}.states must be an object of state overrides`); return; }
+  for (const [state, override] of Object.entries(value.states)) {
+    const statePath = `${path}.states.${state}`;
+    if (!states.includes(state)) { problems.push(`${statePath} is not a state of ${path} (${states.join(", ")})`); continue; }
+    if (!isRecord(override) || Object.keys(override).length === 0) { problems.push(`${statePath} must override at least one style field`); continue; }
+    for (const key of Object.keys(override)) {
+      if (![...hudStyleKeys, "texture"].includes(key)) problems.push(`unknown key ${statePath}.${key}`);
+    }
+    hudStyleFieldProblems(problems, statePath, override);
+  }
 }
 
 /**
@@ -436,19 +534,20 @@ export function themeKitProblems(value) {
   }
 
   if (checkKeys(problems, "hud", m.hud, themeKitHudParts)) {
-    for (const part of themeKitHudParts) {
-      const h = m.hud[part];
-      const path = `hud.${part}`;
-      if (h === undefined) continue;
-      if (!isRecord(h)) { problems.push(`${path} must be an object`); continue; }
-      checkKeys(problems, path, h, "texture" in h ? ["fill", "stroke", "ink", "radius", "fontSize", "glow", "texture"] : ["fill", "stroke", "ink", "radius", "fontSize", "glow"]);
-      for (const color of ["fill", "stroke", "ink"]) {
-        if (color in h && !isHexColorAlpha(h[color])) problems.push(`${path}.${color} must be #RRGGBB or #RRGGBBAA`);
+    const hud = m.hud;
+    if ("timeline" in hud) checkKeys(problems, "hud.timeline", hud.timeline, ["track", "fill", "head"]);
+    if ("level" in hud) checkKeys(problems, "hud.level", hud.level, ["step", "indicator"]);
+    for (const [slot, states] of Object.entries(themeKitHudStates)) {
+      const [part, sub] = slot.split(".");
+      if (!(part in hud)) continue;
+      const parent = hud[part];
+      if (sub === undefined) hudSlotProblems(problems, `hud.${slot}`, parent, states);
+      else if (isRecord(parent) && sub in parent) hudSlotProblems(problems, `hud.${slot}`, parent[sub], states);
+    }
+    if ("icons" in hud && checkKeys(problems, "hud.icons", hud.icons, themeKitHudIcons)) {
+      for (const icon of themeKitHudIcons) {
+        if (icon in hud.icons && !isNonEmptyString(hud.icons[icon])) problems.push(`hud.icons.${icon} must be an image URL or "builtin"`);
       }
-      if ("radius" in h && !(isFiniteNumber(h.radius) && h.radius >= 0)) problems.push(`${path}.radius must be a number >= 0`);
-      if ("fontSize" in h && !isPositive(h.fontSize)) problems.push(`${path}.fontSize must be a positive number`);
-      if ("glow" in h && h.glow !== null && !isHexColor(h.glow)) problems.push(`${path}.glow must be #RRGGBB or null`);
-      if ("texture" in h && !isNonEmptyString(h.texture)) problems.push(`${path}.texture must be a URL when present`);
     }
   }
 

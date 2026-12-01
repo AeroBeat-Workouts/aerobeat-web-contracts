@@ -30,7 +30,33 @@ No theme contains people or animals, painted or modelled: they risk the uncanny 
 
 ## Gameplay HUD parts
 
-`hud` is required. It styles the five gameplay HUD parts (`themeKitHudParts`): `panel`, `button`, `timeline`, `row` and `pips`. Each part gives `fill`, `stroke` and `ink` (`#RRGGBB` or `#RRGGBBAA`), `radius` and `fontSize` (metres in world space, pixels on screen), `glow` (`#RRGGBB` or null) and an optional `texture` URL. There is no generic fallback: a missing or partial `hud` is a problem.
+`hud` is required and styles the in-song gameplay panel. The part list comes from the athlete score Lead's proposal (`aerobeat-web-assembly/design/gameplay-hud-proposal/README.md`, commit 13dfe0d). There is no generic fallback: a missing or partial `hud` is a problem.
+
+The parts are listed in `themeKitHudParts`:
+
+- `panel`: the panel surface.
+- `header`: playlist name, "song n of N" and the athlete score badge.
+- `row`: one playlist row.
+- `rowActive`: the current song's row, which holds the timeline and the level indicator.
+- `timeline`: the progress bar, styled in three pieces: `track`, `fill` and `head`.
+- `level`: the five-step level indicator (no difficulty names; it replaces the old `pips`), styled as `step` (each step) and `indicator`.
+- `iconButton`: a round button with an icon and a short label.
+- `icons`: one entry per icon in `themeKitHudIcons` (`pause`, `resume`, `calibrate`, `volume`, `volumeMuted`, `fullscreen`, `exitVr`, `recenter`). Each is an image URL or `"builtin"`, which means the client's own glyph drawn in the button's ink.
+
+Every styled slot gives `fill`, `stroke` and `ink` (`#RRGGBB` or `#RRGGBBAA`), `radius` and `fontSize` (metres in world space, pixels on screen), `glow` (`#RRGGBB` or null) and an optional `texture` URL. A slot may add `states`: per-state overrides of any of those fields. `themeKitHudStates` lists the states each slot may override:
+
+| Slot | States |
+|---|---|
+| `panel` | idle, stepUp, dimmed |
+| `header` | idle, paused, scoreChanged |
+| `row` | upcoming, played |
+| `rowActive` | playing, paused |
+| `timeline.track`, `.fill`, `.head` | playing, paused |
+| `level.step` | off, on |
+| `level.indicator` | idle, stepUp, stepDown |
+| `iconButton` | idle, hover, hold, selected, accent, disabled |
+
+**Pending:** the panel's layout and placement (where it sits in VR and 2D, its size, what the header shows) are still a proposal awaiting Derrick's approval. The part list may change with that decision; the kit is still version 1 and unreleased, so it changes in place.
 
 ## Budget
 
