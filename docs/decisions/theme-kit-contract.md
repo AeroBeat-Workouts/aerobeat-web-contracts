@@ -1,0 +1,43 @@
+# Theme kit contract
+
+Status: accepted 2026-12-01 (plan `aerobeat-web-assembly/.plans/2026-12-01-theme-kit.md`, slice 1; Bead `aerobeat-web-assembly-wjgb`).
+
+## Decision
+
+Every theme ships one JSON manifest, `theme.json`, next to its menu theme module. The contract is `src/theme-kit-contracts.js` (`aerobeat/theme_kit`, version 1). `themeKitProblems(manifest)` lists every problem at once; `isThemeKit` and `assertThemeKit` wrap it. `themeKitSupport(manifest, client)` decides whether a client runs the theme and which verbs are on.
+
+The manifest holds: occasion and featured dates, `minClient`, the panorama viewpoint, the environment (panorama per quality tier, sun), one placement decision per scene element, palette, typography, menu style (`bubbles` or `panels`), world-space UI rules, gameplay tokens, verbs, measured Quest 2 budget numbers, every asset file, and art provenance.
+
+Examples that validate: `test/fixtures/theme-kit/frutiger-aero.json` and `helvetica-aqua.json` (asset sizes and hashes are placeholders until the pipeline measures them).
+
+## Why a separate JSON manifest
+
+The client must decide whether it can run a theme before downloading it: kit version, client version, verbs, budget and download size. A menu theme is JavaScript with functions, so it cannot be inspected without loading its code. Plain data can be read by the client, the playlist service and the settings screen alike.
+
+## Verbs and the capability rule
+
+A verb is a small toy in the scene (`pop`, `draw`, `launch`). The registry `themeKitVerbs` gives each verb a version; changing how a verb behaves bumps it. Each manifest verb names a `fallback`: `off` (the toy is not there) or `ambient` (the theme plays the effect by itself).
+
+The client refuses a theme only when it does not know the kit version or is older than `minClient`; it then shows its default theme and logs the reason. Every verb the client supports is on; every other verb uses its fallback. A theme is never refused because of a verb. The validator refuses verbs missing from the registry, versions newer than the registry and missing fallbacks.
+
+## Placement rule
+
+Every scene element is placed in the skybox, as real geometry, or as an impostor (a flat sprite or poster), with a reason. **If it moves, it is not in the skybox**: water, falling snow, fireworks and trains must be geometry or impostors. The validator refuses `moves: true` with `placement: "skybox"`. `viewpoint` records the panorama's camera height and a scale note, because frutiger-aero's painting was seen from about 10 m up while the athlete stands at 1.6 m.
+
+## Budget
+
+Quest 2 is the floor (`themeKitQuest2Budget`): core download ≤ 8 MB, total ≤ 25 MB, Quest panorama ≤ 4096×2048, GPU textures ≤ 96 MB, ≤ 100k triangles, ≤ 80 draw calls, any single hero prop ≤ 20k triangles and a 2048² texture, frame time ≤ 13.9 ms on an emulated Quest 2, theme work ≤ 3 ms per frame. Budgets are binary megabytes. Any measured value over its limit is a problem. Asset bytes must add up to the measured `coreBytes` and `totalBytes`, so the download numbers cannot drift from the file list.
+
+## Names
+
+`name` and `id` must not contain a word from `themeKitNameBlocklist` (case-insensitive, whole words). The list is a small seed. It catches obvious brand and franchise names. It does not replace the reviewer's trademark check.
+
+## Relation to the menu theme contract
+
+This slice does not change `aerobeat/menu_theme` (still version 2). Menu theme contract version 3, agreed separately with the menu themes Lead, will make the theme module report its manifest `id` and generalise `ctx.addPoppable` into the verb hook.
+
+## Not included
+
+- The budget meter and emulated Quest 2 run that fill `budget.measured` (plan slice 3).
+- Runtime verb input (`draw`, `launch`) in the menu runtime (plan slice 2).
+- Device budget checks above Quest 2: every device gets the same theme for now.

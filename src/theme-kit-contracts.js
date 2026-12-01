@@ -1,0 +1,540 @@
+// @ts-check
+
+import { isFiniteNumber, isNonEmptyString, isPositiveInteger, isRecord } from "./contract-guards.js";
+import { serializableThemeTokenNames } from "./theme-contracts.js";
+
+/**
+ * Theme kit manifest contract (`aerobeat/theme_kit` version 1).
+ *
+ * Every theme ships one plain-JSON manifest (`theme.json`) next to its menu theme module. The
+ * client, the playlist service and the settings screen read it without loading the theme's code
+ * or art, so they can decide whether a theme can run (kit version, client version, verbs, budget,
+ * download size) before downloading it.
+ *
+ * The manifest describes: the occasion, the panorama viewpoint, the 360-degree environment, one
+ * placement decision per scene element, palette and typography, the menu style, the world-space
+ * UI rules, gameplay tokens, the interactable verbs, measured Quest 2 budget numbers, every asset
+ * file, and the provenance of the art.
+ *
+ * Rationale: `docs/decisions/theme-kit-contract.md`.
+ */
+
+/** Schema ID every theme kit manifest declares. */
+export const themeKitSchema = "aerobeat/theme_kit";
+/** Current theme kit manifest version. */
+export const themeKitVersion = 1;
+
+/**
+ * @typedef {"pop" | "draw" | "launch"} ThemeKitVerbName
+ */
+
+/**
+ * Verb registry: each verb the client can offer and its current version. Changing how an
+ * existing verb behaves bumps its version; new verbs are added with version 1.
+ * @type {Readonly<Record<ThemeKitVerbName, number>>}
+ */
+export const themeKitVerbs = Object.freeze({ pop: 1, draw: 1, launch: 1 });
+
+/**
+ * What each registered verb means (version 1).
+ * @type {Readonly<Record<ThemeKitVerbName, string>>}
+ */
+export const themeKitVerbDescriptions = Object.freeze({
+  pop: "The athlete points at an ambient object and selects it; the theme gets onPop(point) once and the object is disabled until re-armed.",
+  draw: "The athlete holds select and drags across a declared surface; the theme gets stroke points in surface coordinates (start, move, end).",
+  launch: "The athlete selects an empty patch of sky; the theme gets onLaunch(direction, point) once per press, rate limited."
+});
+
+/**
+ * What a theme does when the client does not support one of its verbs:
+ * `off` (the toy is not there) or `ambient` (the theme plays the effect on its own).
+ * @typedef {"off" | "ambient"} ThemeKitVerbFallback
+ */
+/** @type {readonly ThemeKitVerbFallback[]} */
+export const themeKitVerbFallbacks = Object.freeze(["off", "ambient"]);
+
+/**
+ * Where a scene element lives. If it moves, it is not in the skybox.
+ * @typedef {"skybox" | "geometry" | "impostor"} ThemeKitPlacement
+ */
+/** @type {readonly ThemeKitPlacement[]} */
+export const themeKitPlacements = Object.freeze(["skybox", "geometry", "impostor"]);
+
+/** @typedef {"bubbles" | "panels"} ThemeKitMenuStyle */
+/** @type {readonly ThemeKitMenuStyle[]} */
+export const themeKitMenuStyles = Object.freeze(["bubbles", "panels"]);
+
+/** @typedef {"holiday" | "release" | "sport" | "season" | "evergreen"} ThemeKitOccasionKind */
+/** @type {readonly ThemeKitOccasionKind[]} */
+export const themeKitOccasionKinds = Object.freeze(["holiday", "release", "sport", "season", "evergreen"]);
+
+/** @typedef {"quest" | "desktop"} ThemeKitPanoramaTier */
+/** @type {readonly ThemeKitPanoramaTier[]} */
+export const themeKitPanoramaTiers = Object.freeze(["quest", "desktop"]);
+
+/** @typedef {"core" | "lazy"} ThemeKitAssetTier */
+/** @type {readonly ThemeKitAssetTier[]} */
+export const themeKitAssetTiers = Object.freeze(["core", "lazy"]);
+
+/** Palette colour names every manifest fills in. */
+export const themeKitPaletteNames = Object.freeze(/** @type {const} */ ([
+  "sky", "ink", "accent", "panel", "panelInk", "cue", "leftHand", "rightHand", "guard", "obstacle", "receptor"
+]));
+
+const MiB = 1024 * 1024;
+
+/**
+ * Quest 2 budget: the floor every theme must fit. Bytes are binary megabytes (MiB).
+ * - `coreBytes`/`totalBytes`: download of `core` assets and of all assets.
+ * - `panorama`: largest Quest-tier equirect panorama.
+ * - `gpuTextureBytes`, `triangles`, `drawCalls`: theme scenery.
+ * - `heroAsset`: limits for any single prop.
+ * - `frameMs`: theme scene + menu frame time on an emulated Quest 2 (72 Hz).
+ * - `themeMs`: theme update + render time per frame.
+ */
+export const themeKitQuest2Budget = Object.freeze({
+  coreBytes: 8 * MiB,
+  totalBytes: 25 * MiB,
+  panorama: Object.freeze({ width: 4096, height: 2048 }),
+  gpuTextureBytes: 96 * MiB,
+  triangles: 100_000,
+  drawCalls: 80,
+  heroAsset: Object.freeze({ triangles: 20_000, textureSize: 2048, gpuBytes: 8 * MiB }),
+  frameMs: 13.9,
+  themeMs: 3
+});
+
+/**
+ * Words a theme `name` or `id` must not contain (generic-names rule: name the occasion or genre,
+ * never a brand, title, franchise, character, team, league or real landmark). Matching is
+ * case-insensitive and starts at a word boundary, so "Olympics" matches "olympic".
+ * A seed list, not a full trademark check; the pipeline reviewer still checks names by hand.
+ */
+export const themeKitNameBlocklist = Object.freeze([
+  "hunger games", "disney", "marvel", "star wars", "nfl", "nba", "fifa", "super bowl",
+  "olympic", "harry potter", "pokemon", "rudolph", "coca-cola"
+]);
+
+/**
+ * @typedef {Object} ThemeKitElement
+ * @property {string} id Stable element id.
+ * @property {ThemeKitPlacement} placement Skybox, real geometry, or impostor/poster.
+ * @property {boolean} moves Whether it moves (a moving element is never in the skybox).
+ * @property {string} anchor Surface id or bearing/height it is attached to.
+ * @property {string} reason Why this placement.
+ */
+
+/**
+ * @typedef {Object} ThemeKitPanorama
+ * @property {ThemeKitPanoramaTier} tier Quality tier.
+ * @property {string} url Equirect image URL.
+ * @property {number} width Pixels.
+ * @property {number} height Pixels.
+ * @property {number} bytes File size.
+ */
+
+/**
+ * @typedef {Object} ThemeKitVerb
+ * @property {string} name Registered verb name.
+ * @property {number} version Verb version the theme was built for.
+ * @property {ThemeKitVerbFallback} fallback What happens when the client lacks the verb.
+ */
+
+/**
+ * @typedef {Object} ThemeKitAsset
+ * @property {string} url File URL.
+ * @property {number} bytes File size.
+ * @property {string} sha256 64 lower- or upper-case hex characters.
+ * @property {ThemeKitAssetTier} tier `core` (needed to show the menu) or `lazy` (loaded after).
+ */
+
+/**
+ * @typedef {Object} ThemeKitMeasuredBudget
+ * @property {number} coreBytes Sum of `core` asset bytes.
+ * @property {number} totalBytes Sum of all asset bytes.
+ * @property {number} gpuTextureBytes
+ * @property {number} triangles
+ * @property {number} drawCalls
+ * @property {number} frameMsQuest2 Theme scene + menu frame time on emulated Quest 2.
+ * @property {readonly {id: string, triangles: number, textureSize: number}[]} heroAssets
+ */
+
+/**
+ * @typedef {Object} ThemeKit
+ * @property {"aerobeat/theme_kit"} schema
+ * @property {1} version
+ * @property {string} id Stable kebab-case theme id.
+ * @property {string} name Display name (generic-names rule).
+ * @property {string} themeVersion Theme release.
+ * @property {{kind: ThemeKitOccasionKind, from: string, to: string}} occasion Featured dates (ISO `YYYY-MM-DD`).
+ * @property {string} minClient Lowest client version (`x.y.z`) that can run it.
+ * @property {{panoramaEyeHeight: number, scale: string}} viewpoint Panorama camera height (m) and scale note.
+ * @property {{panorama: readonly ThemeKitPanorama[], sun: {bearing: number, elevation: number}}} environment
+ * @property {readonly ThemeKitElement[]} elements One placement decision per scene element.
+ * @property {Readonly<Record<typeof themeKitPaletteNames[number], string>>} palette Named `#RRGGBB` colours.
+ * @property {{family: string, weights: readonly number[], url: string, licence: string}} typography
+ * @property {ThemeKitMenuStyle} menuStyle
+ * @property {{menuDistance: readonly [number, number], eyeHeight: number, textBacking: "panel" | "mat", minContrast: {normal: number, large: number}}} worldUi
+ * @property {{tokens: Readonly<Record<string, string | number>>}} gameplay Gameplay theme tokens (names from `serializableThemeTokenNames`).
+ * @property {readonly ThemeKitVerb[]} verbs
+ * @property {{measured: ThemeKitMeasuredBudget}} budget
+ * @property {readonly ThemeKitAsset[]} assets
+ * @property {{models: readonly {name: string, licence: string}[], checklist: "pass" | "fail" | "pending", reviewer: string}} provenance
+ */
+
+/**
+ * What the client tells `themeKitSupport` about itself.
+ * @typedef {Object} ThemeKitClient
+ * @property {string} clientVersion `x.y.z`.
+ * @property {readonly number[]} kitVersions Theme kit versions it understands.
+ * @property {Readonly<Record<string, number>>} verbs Highest supported version per verb.
+ */
+
+/**
+ * @typedef {Object} ThemeKitSupport
+ * @property {boolean} run Whether the client runs the theme (otherwise it shows its default theme).
+ * @property {string | null} reason Why not, or null when it runs.
+ * @property {Readonly<Record<string, "on" | ThemeKitVerbFallback>>} verbs Each manifest verb: on, or its fallback.
+ */
+
+const manifestKeys = Object.freeze(["schema", "version", "id", "name", "themeVersion", "occasion", "minClient", "viewpoint", "environment", "elements", "palette", "typography", "menuStyle", "worldUi", "gameplay", "verbs", "budget", "assets", "provenance"]);
+const measuredKeys = Object.freeze(["coreBytes", "totalBytes", "gpuTextureBytes", "triangles", "drawCalls", "frameMsQuest2", "heroAssets"]);
+
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+const isHexColor = (value) => typeof value === "string" && /^#[0-9A-Fa-f]{6}$/u.test(value);
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+const isPositive = (value) => isFiniteNumber(value) && value > 0;
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+const isNonNegativeInteger = (value) => Number.isInteger(value) && Number(value) >= 0;
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+const isSemver = (value) => typeof value === "string" && /^\d+\.\d+\.\d+$/u.test(value);
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isIsoDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/u.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+/**
+ * Compares two `x.y.z` versions numerically.
+ * @param {string} a
+ * @param {string} b
+ * @returns {number} Negative when a < b, 0 when equal, positive when a > b.
+ */
+export function compareThemeKitVersions(a, b) {
+  const pa = a.split(".").map(Number);
+  const pb = b.split(".").map(Number);
+  for (let i = 0; i < 3; i += 1) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+/**
+ * Reports unknown and missing keys of one object; returns false when it is not an object.
+ * @param {string[]} problems
+ * @param {string} path
+ * @param {unknown} value
+ * @param {readonly string[]} keys
+ * @returns {value is Readonly<Record<string, unknown>>}
+ */
+function checkKeys(problems, path, value, keys) {
+  if (!isRecord(value)) {
+    problems.push(`${path} must be an object`);
+    return false;
+  }
+  for (const key of Object.keys(value)) if (!keys.includes(key)) problems.push(`unknown key ${path}.${key}`);
+  for (const key of keys) if (!(key in value)) problems.push(`missing key ${path}.${key}`);
+  return true;
+}
+
+/**
+ * Blocklisted words found in a name or id (case-insensitive, word-start match; `-`, `_` and
+ * other separators count as spaces).
+ * @param {string} text
+ * @returns {string[]}
+ */
+export function themeKitBlockedNames(text) {
+  /** @param {string} s */
+  const norm = (s) => ` ${s.toLowerCase().replace(/[^a-z0-9]+/gu, " ").trim()} `;
+  const hay = norm(text);
+  return themeKitNameBlocklist.filter((word) => hay.includes(norm(word).trimEnd()));
+}
+
+/**
+ * Lists every problem with a theme kit manifest, so authors get all of them at once.
+ * An empty list means the manifest satisfies the contract.
+ *
+ * @param {unknown} value
+ * @returns {string[]}
+ */
+export function themeKitProblems(value) {
+  if (!isRecord(value)) return ["manifest must be an object"];
+  /** @type {string[]} */
+  const problems = [];
+  const m = value;
+  for (const key of Object.keys(m)) if (!manifestKeys.includes(key)) problems.push(`unknown key ${key}`);
+  for (const key of manifestKeys) if (!(key in m)) problems.push(`missing key ${key}`);
+
+  if (m.schema !== themeKitSchema) problems.push(`schema must be "${themeKitSchema}"`);
+  if (m.version !== themeKitVersion) problems.push(`version must be ${themeKitVersion}`);
+  if (!(typeof m.id === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(m.id))) problems.push("id must be kebab-case");
+  if (!isNonEmptyString(m.name)) problems.push("name must be a non-empty string");
+  for (const field of /** @type {const} */ (["id", "name"])) {
+    const text = m[field];
+    if (typeof text === "string") {
+      for (const word of themeKitBlockedNames(text)) problems.push(`${field} uses "${word}": the generic-names rule allows the occasion or genre, never a brand, title, franchise, character, team, league or real landmark`);
+    }
+  }
+  if (!isNonEmptyString(m.themeVersion)) problems.push("themeVersion must be a non-empty string");
+  if (!isSemver(m.minClient)) problems.push("minClient must be an x.y.z version");
+
+  if (checkKeys(problems, "occasion", m.occasion, ["kind", "from", "to"])) {
+    const o = m.occasion;
+    if (!themeKitOccasionKinds.includes(/** @type {ThemeKitOccasionKind} */ (o.kind))) problems.push(`occasion.kind must be one of ${themeKitOccasionKinds.join(", ")}`);
+    if (!isIsoDate(o.from)) problems.push("occasion.from must be an ISO date (YYYY-MM-DD)");
+    if (!isIsoDate(o.to)) problems.push("occasion.to must be an ISO date (YYYY-MM-DD)");
+    if (isIsoDate(o.from) && isIsoDate(o.to) && String(o.from) > String(o.to)) problems.push("occasion.from must not be after occasion.to");
+  }
+
+  if (checkKeys(problems, "viewpoint", m.viewpoint, ["panoramaEyeHeight", "scale"])) {
+    if (!isPositive(m.viewpoint.panoramaEyeHeight)) problems.push("viewpoint.panoramaEyeHeight must be a positive number of metres");
+    if (!isNonEmptyString(m.viewpoint.scale)) problems.push("viewpoint.scale must be a non-empty note");
+  }
+
+  if (checkKeys(problems, "environment", m.environment, ["panorama", "sun"])) {
+    const env = m.environment;
+    if (!Array.isArray(env.panorama) || env.panorama.length === 0) {
+      problems.push("environment.panorama must list at least one tier");
+    } else {
+      env.panorama.forEach((p, i) => {
+        const path = `environment.panorama[${i}]`;
+        if (!checkKeys(problems, path, p, ["tier", "url", "width", "height", "bytes"])) return;
+        if (!themeKitPanoramaTiers.includes(/** @type {ThemeKitPanoramaTier} */ (p.tier))) problems.push(`${path}.tier must be one of ${themeKitPanoramaTiers.join(", ")}`);
+        if (!isNonEmptyString(p.url)) problems.push(`${path}.url must be a non-empty string`);
+        if (!isPositiveInteger(p.width) || !isPositiveInteger(p.height)) problems.push(`${path}.width and height must be positive integers`);
+        if (!isPositiveInteger(p.bytes)) problems.push(`${path}.bytes must be a positive integer`);
+        const max = themeKitQuest2Budget.panorama;
+        if (p.tier === "quest" && isFiniteNumber(p.width) && isFiniteNumber(p.height) && (p.width > max.width || p.height > max.height)) {
+          problems.push(`${path} is ${p.width}x${p.height}: the quest tier must be at most ${max.width}x${max.height}`);
+        }
+      });
+      if (!env.panorama.some((p) => isRecord(p) && p.tier === "quest")) problems.push("environment.panorama must include a quest tier");
+    }
+    if (checkKeys(problems, "environment.sun", env.sun, ["bearing", "elevation"])) {
+      const sun = env.sun;
+      if (!(isFiniteNumber(sun.bearing) && sun.bearing >= 0 && sun.bearing < 360)) problems.push("environment.sun.bearing must be degrees clockwise from north, 0 to under 360");
+      if (!(isFiniteNumber(sun.elevation) && sun.elevation >= -90 && sun.elevation <= 90)) problems.push("environment.sun.elevation must be degrees from -90 to 90");
+    }
+  }
+
+  if (!Array.isArray(m.elements) || m.elements.length === 0) {
+    problems.push("elements must list every scene element");
+  } else {
+    const ids = new Set();
+    m.elements.forEach((e, i) => {
+      const path = `elements[${i}]`;
+      if (!checkKeys(problems, path, e, ["id", "placement", "moves", "anchor", "reason"])) return;
+      if (!isNonEmptyString(e.id)) problems.push(`${path}.id must be a non-empty string`);
+      else if (ids.has(e.id)) problems.push(`${path}.id "${e.id}" is not unique`);
+      ids.add(e.id);
+      if (!themeKitPlacements.includes(/** @type {ThemeKitPlacement} */ (e.placement))) problems.push(`${path}.placement must be one of ${themeKitPlacements.join(", ")}`);
+      if (typeof e.moves !== "boolean") problems.push(`${path}.moves must be a boolean`);
+      if (!isNonEmptyString(e.anchor)) problems.push(`${path}.anchor must name a surface or bearing/height`);
+      if (!isNonEmptyString(e.reason)) problems.push(`${path}.reason must explain the placement`);
+      if (e.moves === true && e.placement === "skybox") problems.push(`${path} "${String(e.id)}" moves but is placed in the skybox: if it moves, it is not in the skybox (use geometry or impostor)`);
+    });
+  }
+
+  if (checkKeys(problems, "palette", m.palette, themeKitPaletteNames)) {
+    for (const name of themeKitPaletteNames) {
+      if (name in m.palette && !isHexColor(m.palette[name])) problems.push(`palette.${name} must be #RRGGBB`);
+    }
+  }
+
+  if (checkKeys(problems, "typography", m.typography, ["family", "weights", "url", "licence"])) {
+    const t = m.typography;
+    if (!isNonEmptyString(t.family)) problems.push("typography.family must be a non-empty string");
+    if (!Array.isArray(t.weights) || t.weights.length === 0 || !t.weights.every((w) => Number.isInteger(w) && w >= 100 && w <= 900)) problems.push("typography.weights must list font weights from 100 to 900");
+    if (!isNonEmptyString(t.url)) problems.push("typography.url must be a non-empty string");
+    if (!isNonEmptyString(t.licence)) problems.push("typography.licence must name the font licence");
+  }
+
+  if (!themeKitMenuStyles.includes(/** @type {ThemeKitMenuStyle} */ (m.menuStyle))) problems.push(`menuStyle must be one of ${themeKitMenuStyles.join(", ")}`);
+
+  if (checkKeys(problems, "worldUi", m.worldUi, ["menuDistance", "eyeHeight", "textBacking", "minContrast"])) {
+    const w = m.worldUi;
+    const d = w.menuDistance;
+    if (!(Array.isArray(d) && d.length === 2 && d.every(isFiniteNumber) && d[0] >= 1.5 && d[1] <= 2 && d[0] <= d[1])) problems.push("worldUi.menuDistance must be [min, max] metres within 1.5 to 2");
+    if (w.eyeHeight !== 1.6) problems.push("worldUi.eyeHeight must be 1.6 (metres, the athlete's eye)");
+    if (w.textBacking !== "panel" && w.textBacking !== "mat") problems.push('worldUi.textBacking must be "panel" or "mat"');
+    if (checkKeys(problems, "worldUi.minContrast", w.minContrast, ["normal", "large"])) {
+      if (!(isFiniteNumber(w.minContrast.normal) && w.minContrast.normal >= 4.5)) problems.push("worldUi.minContrast.normal must be at least 4.5");
+      if (!(isFiniteNumber(w.minContrast.large) && w.minContrast.large >= 3)) problems.push("worldUi.minContrast.large must be at least 3");
+    }
+  }
+
+  if (checkKeys(problems, "gameplay", m.gameplay, ["tokens"])) {
+    const tokens = m.gameplay.tokens;
+    if (!isRecord(tokens)) {
+      problems.push("gameplay.tokens must be an object");
+    } else {
+      for (const [name, token] of Object.entries(tokens)) {
+        if (!serializableThemeTokenNames.includes(/** @type {typeof serializableThemeTokenNames[number]} */ (name))) problems.push(`gameplay.tokens.${name} is not a gameplay theme token`);
+        else if (!isNonEmptyString(token) && !isFiniteNumber(token)) problems.push(`gameplay.tokens.${name} must be a string or number`);
+      }
+    }
+  }
+
+  if (!Array.isArray(m.verbs)) {
+    problems.push("verbs must be a list (empty when the theme has no verbs)");
+  } else {
+    const names = new Set();
+    m.verbs.forEach((v, i) => {
+      const path = `verbs[${i}]`;
+      if (!checkKeys(problems, path, v, ["name", "version", "fallback"])) return;
+      const registered = typeof v.name === "string" && Object.hasOwn(themeKitVerbs, v.name)
+        ? themeKitVerbs[/** @type {ThemeKitVerbName} */ (v.name)]
+        : undefined;
+      if (registered === undefined) problems.push(`${path}.name "${String(v.name)}" is not in the verb registry (${Object.keys(themeKitVerbs).join(", ")})`);
+      else if (names.has(v.name)) problems.push(`${path}.name "${String(v.name)}" is listed twice`);
+      names.add(v.name);
+      if (!isPositiveInteger(v.version)) problems.push(`${path}.version must be a positive integer`);
+      else if (registered !== undefined && v.version > registered) problems.push(`${path}.version ${v.version} is newer than the registry's ${String(v.name)} v${registered}`);
+      if (!themeKitVerbFallbacks.includes(/** @type {ThemeKitVerbFallback} */ (v.fallback))) problems.push(`${path}.fallback must be one of ${themeKitVerbFallbacks.join(", ")}`);
+    });
+  }
+
+  /** @type {number | null} */
+  let coreSum = 0;
+  /** @type {number | null} */
+  let totalSum = 0;
+  if (!Array.isArray(m.assets) || m.assets.length === 0) {
+    problems.push("assets must list every file");
+    coreSum = null; totalSum = null;
+  } else {
+    m.assets.forEach((a, i) => {
+      const path = `assets[${i}]`;
+      if (!checkKeys(problems, path, a, ["url", "bytes", "sha256", "tier"])) { coreSum = null; totalSum = null; return; }
+      if (!isNonEmptyString(a.url)) problems.push(`${path}.url must be a non-empty string`);
+      if (!(typeof a.sha256 === "string" && /^[0-9a-fA-F]{64}$/u.test(a.sha256))) problems.push(`${path}.sha256 must be 64 hex characters`);
+      if (!themeKitAssetTiers.includes(/** @type {ThemeKitAssetTier} */ (a.tier))) problems.push(`${path}.tier must be one of ${themeKitAssetTiers.join(", ")}`);
+      if (!isPositiveInteger(a.bytes)) { problems.push(`${path}.bytes must be a positive integer`); coreSum = null; totalSum = null; return; }
+      if (totalSum !== null) totalSum += Number(a.bytes);
+      if (coreSum !== null && a.tier === "core") coreSum += Number(a.bytes);
+    });
+  }
+
+  if (checkKeys(problems, "budget", m.budget, ["measured"]) && checkKeys(problems, "budget.measured", m.budget.measured, measuredKeys)) {
+    const b = m.budget.measured;
+    const q = themeKitQuest2Budget;
+    /** @type {readonly [string, number][]} */
+    const limits = [["coreBytes", q.coreBytes], ["totalBytes", q.totalBytes], ["gpuTextureBytes", q.gpuTextureBytes], ["triangles", q.triangles], ["drawCalls", q.drawCalls], ["frameMsQuest2", q.frameMs]];
+    for (const [key, limit] of limits) {
+      const n = b[key];
+      const valid = key === "frameMsQuest2" ? isPositive(n) : isNonNegativeInteger(n);
+      if (!valid) problems.push(`budget.measured.${key} must be ${key === "frameMsQuest2" ? "a positive number" : "a non-negative integer"}`);
+      else if (Number(n) > limit) problems.push(`budget.measured.${key} ${String(n)} is over the Quest 2 budget of ${limit}`);
+    }
+    if (coreSum !== null && isNonNegativeInteger(b.coreBytes) && b.coreBytes !== coreSum) problems.push(`budget.measured.coreBytes ${String(b.coreBytes)} does not match the core assets' ${coreSum} bytes`);
+    if (totalSum !== null && isNonNegativeInteger(b.totalBytes) && b.totalBytes !== totalSum) problems.push(`budget.measured.totalBytes ${String(b.totalBytes)} does not match the assets' ${totalSum} bytes`);
+    if (!Array.isArray(b.heroAssets)) {
+      problems.push("budget.measured.heroAssets must be a list");
+    } else {
+      b.heroAssets.forEach((h, i) => {
+        const path = `budget.measured.heroAssets[${i}]`;
+        if (!checkKeys(problems, path, h, ["id", "triangles", "textureSize"])) return;
+        if (!isNonEmptyString(h.id)) problems.push(`${path}.id must be a non-empty string`);
+        if (!isNonNegativeInteger(h.triangles)) problems.push(`${path}.triangles must be a non-negative integer`);
+        else if (Number(h.triangles) > q.heroAsset.triangles) problems.push(`${path} "${String(h.id)}" has ${String(h.triangles)} triangles: over the hero asset budget of ${q.heroAsset.triangles}`);
+        if (!isNonNegativeInteger(h.textureSize)) problems.push(`${path}.textureSize must be a non-negative integer`);
+        else if (Number(h.textureSize) > q.heroAsset.textureSize) problems.push(`${path} "${String(h.id)}" has a ${String(h.textureSize)} texture: over the hero asset budget of ${q.heroAsset.textureSize}`);
+      });
+    }
+  }
+
+  if (checkKeys(problems, "provenance", m.provenance, ["models", "checklist", "reviewer"])) {
+    const p = m.provenance;
+    if (!Array.isArray(p.models)) {
+      problems.push("provenance.models must be a list");
+    } else {
+      p.models.forEach((model, i) => {
+        const path = `provenance.models[${i}]`;
+        if (!checkKeys(problems, path, model, ["name", "licence"])) return;
+        if (!isNonEmptyString(model.name)) problems.push(`${path}.name must be a non-empty string`);
+        if (!isNonEmptyString(model.licence)) problems.push(`${path}.licence must be a non-empty string`);
+      });
+    }
+    if (!["pass", "fail", "pending"].includes(/** @type {string} */ (p.checklist))) problems.push('provenance.checklist must be "pass", "fail" or "pending"');
+    if (typeof p.reviewer !== "string") problems.push("provenance.reviewer must be a string");
+    else if (p.checklist !== "pending" && p.reviewer.length === 0) problems.push("provenance.reviewer must name the reviewer once the checklist has a verdict");
+  }
+
+  return problems;
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is ThemeKit}
+ */
+export function isThemeKit(value) {
+  return themeKitProblems(value).length === 0;
+}
+
+/**
+ * Throws a TypeError listing every problem when `value` is not a valid theme kit manifest.
+ * @param {unknown} value
+ * @returns {ThemeKit}
+ */
+export function assertThemeKit(value) {
+  const problems = themeKitProblems(value);
+  if (problems.length > 0) throw new TypeError(`invalid theme kit: ${problems.join("; ")}`);
+  return /** @type {ThemeKit} */ (value);
+}
+
+/**
+ * Capability check: can this client run the theme, and which verbs are on?
+ *
+ * The client refuses a theme only when it does not know the kit version or is older than
+ * `minClient` (it then shows its default theme and logs `reason`). Each verb the client supports
+ * at the manifest's version or newer is `on`; every other verb uses its fallback. A theme is
+ * never refused because of a verb. (The device budget check is the client's, not this function's.)
+ *
+ * @param {Pick<ThemeKit, "version" | "minClient" | "verbs">} manifest A valid manifest.
+ * @param {ThemeKitClient} client
+ * @returns {ThemeKitSupport}
+ */
+export function themeKitSupport(manifest, client) {
+  /** @type {Record<string, "on" | ThemeKitVerbFallback>} */
+  const verbs = {};
+  for (const verb of manifest.verbs) {
+    const supported = Object.hasOwn(client.verbs, verb.name) ? client.verbs[verb.name] : undefined;
+    verbs[verb.name] = isFiniteNumber(supported) && supported >= verb.version ? "on" : verb.fallback;
+  }
+  /** @type {string | null} */
+  let reason = null;
+  if (!client.kitVersions.includes(manifest.version)) {
+    reason = `theme kit version ${manifest.version} is unknown to this client (knows ${client.kitVersions.join(", ") || "none"})`;
+  } else if (!isSemver(client.clientVersion) || !isSemver(manifest.minClient)) {
+    reason = `cannot compare client version ${client.clientVersion} with minClient ${manifest.minClient}`;
+  } else if (compareThemeKitVersions(client.clientVersion, manifest.minClient) < 0) {
+    reason = `client ${client.clientVersion} is older than the theme's minClient ${manifest.minClient}`;
+  }
+  return Object.freeze({ run: reason === null, reason, verbs: Object.freeze(verbs) });
+}

@@ -1,0 +1,79 @@
+{
+  "schema": "aerobeat/theme_kit",
+  "version": 1,
+  "id": "frutiger-aero",
+  "name": "Frutiger Aero",
+  "themeVersion": "0.2.0",
+  "occasion": { "kind": "evergreen", "from": "2026-11-30", "to": "2099-12-31" },
+  "minClient": "0.1.0",
+  "viewpoint": {
+    "panoramaEyeHeight": 10,
+    "scale": "Painted from about 10 m up; near ground and the cliff pool are real geometry at 1 unit = 1 m so the athlete stands at 1.6 m."
+  },
+  "environment": {
+    "panorama": [
+      { "tier": "quest", "url": "assets/sky/frutiger-aero-360-A-4k.webp", "width": 4096, "height": 2048, "bytes": 3200000 },
+      { "tier": "desktop", "url": "assets/sky/frutiger-aero-360-A-8k.webp", "width": 8192, "height": 4096, "bytes": 9800000 }
+    ],
+    "sun": { "bearing": 7, "elevation": 48 }
+  },
+  "elements": [
+    { "id": "sky-and-far-hills", "placement": "skybox", "moves": false, "anchor": "panorama", "reason": "Far scenery with no motion stays painted." },
+    { "id": "domes-and-city", "placement": "skybox", "moves": false, "anchor": "bearing 300-340, horizon", "reason": "Distant and static." },
+    { "id": "waterfall", "placement": "geometry", "moves": true, "anchor": "cliff face, bearing 270, 0-18 m", "reason": "Falling water moves and must sit on the cliff surface." },
+    { "id": "lagoon-and-pool", "placement": "geometry", "moves": true, "anchor": "ground y = 0", "reason": "Water ripples and reflects; the panorama hides the floor water." },
+    { "id": "monorail-train", "placement": "impostor", "moves": true, "anchor": "bearing 60-120, 12 m up", "reason": "A moving train cannot be painted into the sky; a sprite runs on the track." },
+    { "id": "ambient-bubbles", "placement": "geometry", "moves": true, "anchor": "around the athlete, 2-6 m", "reason": "Poppable bubbles (verb pop)." }
+  ],
+  "palette": {
+    "sky": "#4F9BF0",
+    "ink": "#0B3470",
+    "accent": "#FFD23F",
+    "panel": "#F7FBFF",
+    "panelInk": "#0B3470",
+    "cue": "#FFD23F",
+    "leftHand": "#1BC6C6",
+    "rightHand": "#FF7A3D",
+    "guard": "#56C43A",
+    "obstacle": "#E0384B",
+    "receptor": "#F7FBFF"
+  },
+  "typography": { "family": "Selawik", "weights": [400, 600, 700], "url": "assets/fonts/selawik.woff2", "licence": "OFL-1.1" },
+  "menuStyle": "panels",
+  "worldUi": { "menuDistance": [1.5, 2], "eyeHeight": 1.6, "textBacking": "panel", "minContrast": { "normal": 4.5, "large": 3 } },
+  "gameplay": {
+    "tokens": {
+      "leftHandColor": "#1BC6C6",
+      "rightHandColor": "#FF7A3D",
+      "guardColor": "#56C43A",
+      "obstacleColor": "#E0384B",
+      "receptorColor": "#F7FBFF",
+      "approachLeadMs": 1500
+    }
+  },
+  "verbs": [{ "name": "pop", "version": 1, "fallback": "off" }],
+  "budget": {
+    "measured": {
+      "coreBytes": 3380000,
+      "totalBytes": 13180000,
+      "gpuTextureBytes": 50331648,
+      "triangles": 18000,
+      "drawCalls": 34,
+      "frameMsQuest2": 9.8,
+      "heroAssets": [{ "id": "waterfall", "triangles": 2400, "textureSize": 1024 }]
+    }
+  },
+  "assets": [
+    { "url": "assets/sky/frutiger-aero-360-A-4k.webp", "bytes": 3200000, "sha256": "0000000000000000000000000000000000000000000000000000000000000001", "tier": "core" },
+    { "url": "assets/fonts/selawik.woff2", "bytes": 180000, "sha256": "0000000000000000000000000000000000000000000000000000000000000002", "tier": "core" },
+    { "url": "assets/sky/frutiger-aero-360-A-8k.webp", "bytes": 9800000, "sha256": "0000000000000000000000000000000000000000000000000000000000000003", "tier": "lazy" }
+  ],
+  "provenance": {
+    "models": [
+      { "name": "FLUX.2 klein base 4B", "licence": "Apache-2.0" },
+      { "name": "nomadoor 360 ERP LoRA", "licence": "Apache-2.0" }
+    ],
+    "checklist": "pending",
+    "reviewer": ""
+  }
+}
