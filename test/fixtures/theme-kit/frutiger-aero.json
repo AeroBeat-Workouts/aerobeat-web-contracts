@@ -90,15 +90,15 @@
       "placement": "geometry",
       "moves": false,
       "anchor": "under the athlete, y = 0",
-      "reason": "White platform in the monorail's style; the athlete stands on it and the playfield track runs onto it from the north.",
+      "reason": "White platform in the monorail deck style; the athlete stands on it and the playfield track runs onto it from the north.",
       "kind": "structure"
     }
   ],
   "floor": {
     "elementId": "monorail-platform",
     "shape": "platform",
-    "radius": 1.5,
-    "topHeight": 0.05,
+    "radius": 1.0,
+    "topHeight": 0,
     "rotates": false,
     "trackJoin": {
       "bearing": 0,
@@ -303,10 +303,10 @@
   },
   "gameplay": {
     "noteColors": {
-      "left": "#1BC6C6",
-      "right": "#FF7A3D"
+      "left": "#1C9BE8",
+      "right": "#7CD43A"
     },
-    "playfieldColor": "#F7FBFF"
+    "playfieldColor": "#E8F6FF"
   },
   "verbs": [
     {

@@ -33,7 +33,7 @@ No theme contains people or animals, painted or modelled: they risk the uncanny 
 Note, arrow and equipment shapes are always AeroBeat's own. A theme may not change them; it supplies only their colours:
 
 ```json
-"gameplay": { "noteColors": { "left": "#1BC6C6", "right": "#FF7A3D" }, "playfieldColor": "#F7FBFF" }
+"gameplay": { "noteColors": { "left": "#1C9BE8", "right": "#7CD43A" }, "playfieldColor": "#E8F6FF" }
 ```
 
 All three colours are required and must be `#RRGGBB`. Any other key under `gameplay` (for example the old `tokens`, a note shape or an equipment model) is a problem whose message says gameplay shapes are fixed (`themeKitGameplayKeys` lists the allowed keys).
@@ -47,7 +47,7 @@ All three colours are required and must be `#RRGGBB`. Any other key under `gamep
 Every theme has a floor: a platform under the athlete. It grounds the athlete in VR and gives the playfield track a natural end, so the track runs onto the floor instead of cutting off before the player. `floor` is required:
 
 ```json
-"floor": { "elementId": "monorail-platform", "shape": "platform", "radius": 1.5, "topHeight": 0.05, "rotates": false, "trackJoin": { "bearing": 0, "width": 1.2 } }
+"floor": { "elementId": "monorail-platform", "shape": "platform", "radius": 1.0, "topHeight": 0, "rotates": false, "trackJoin": { "bearing": 0, "width": 1.2 } }
 ```
 
 - `elementId` names an `elements` entry with `placement: "geometry"` and `kind` `structure` or `terrain` (`themeKitFloorKinds`). The athlete stands on it, so it is real geometry, never a painting.
@@ -56,7 +56,7 @@ Every theme has a floor: a platform under the athlete. It grounds the athlete in
 - `rotates` must be `false`: the floor never rotates.
 - `trackJoin.bearing` must be 0: the playfield track always meets the floor at north. `trackJoin.width` is 0.5 to 3 m.
 
-The examples: frutiger-aero stands on a white platform matching the monorail; frutiger-aqua stands on a non-rotating circular glass bubble platform floating on the sea.
+The examples: frutiger-aero stands on a white platform in the monorail deck style; frutiger-aqua stands on a non-rotating clear-glass disc floating on the sea. Both use radius 1.0 m, topHeight 0 and a 1.2 m track join: provisional defaults until the VR gameplay Lead confirms the floor numbers. Colours come from the menu themes Lead.
 
 ## Gameplay HUD parts
 

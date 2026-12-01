@@ -63,18 +63,18 @@
       "kind": "effect"
     },
     {
-      "id": "glass-bubble-floor",
+      "id": "glass-disc-floor",
       "placement": "geometry",
       "moves": false,
       "anchor": "under the athlete, y = 0",
-      "reason": "A circular glass platform floating on the sea; it never rotates and the playfield track runs onto it from the north.",
+      "reason": "A clear-glass disc floating on the sea; it never rotates and the playfield track runs onto it from the north.",
       "kind": "structure"
     }
   ],
   "floor": {
-    "elementId": "glass-bubble-floor",
-    "shape": "bubble",
-    "radius": 1.25,
+    "elementId": "glass-disc-floor",
+    "shape": "disc",
+    "radius": 1.0,
     "topHeight": 0,
     "rotates": false,
     "trackJoin": {
@@ -275,10 +275,10 @@
   },
   "gameplay": {
     "noteColors": {
-      "left": "#2EC9CF",
-      "right": "#FF8A5B"
+      "left": "#20C4D8",
+      "right": "#F2C14E"
     },
-    "playfieldColor": "#F6F9FC"
+    "playfieldColor": "#DFF7FA"
   },
   "verbs": [
     {

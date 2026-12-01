@@ -98,8 +98,8 @@ for (const name of ["frutiger-aero", "frutiger-aqua"]) {
 }
 assert.equal(fixture("frutiger-aero").menuStyle, "panels");
 assert.equal(fixture("frutiger-aqua").menuStyle, "bubbles");
-assert.equal(fixture("frutiger-aero").floor.shape, "platform", "frutiger-aero stands on a white platform matching the monorail");
-assert.equal(fixture("frutiger-aqua").floor.shape, "bubble", "frutiger-aqua stands on a glass bubble platform");
+assert.equal(fixture("frutiger-aero").floor.shape, "platform", "frutiger-aero stands on a white platform in the monorail deck style");
+assert.equal(fixture("frutiger-aqua").floor.shape, "disc", "frutiger-aqua stands on a clear-glass disc");
 
 /**
  * @param {(kit: ReturnType<typeof makeKit>) => void} mutate
