@@ -6,6 +6,9 @@ import {
   assertThemeKit,
   compareThemeKitVersions,
   isThemeKit,
+  themeKitElementKinds,
+  themeKitForbiddenKinds,
+  themeKitHudParts,
   themeKitMenuStyles,
   themeKitNameBlocklist,
   themeKitOccasionKinds,
@@ -36,6 +39,9 @@ assert.deepEqual({ ...themeKitVerbs }, { pop: 1, draw: 1, launch: 1 });
 assert.deepEqual(Object.keys(themeKitVerbDescriptions), Object.keys(themeKitVerbs), "every registered verb is described");
 assert.deepEqual([...themeKitVerbFallbacks], ["off", "ambient"]);
 assert.deepEqual([...themeKitPlacements], ["skybox", "geometry", "impostor"]);
+assert.deepEqual([...themeKitHudParts], ["panel", "button", "timeline", "row", "pips"]);
+assert.deepEqual([...themeKitForbiddenKinds], ["person", "human", "animal", "creature"]);
+assert.ok(!themeKitElementKinds.some((k) => themeKitForbiddenKinds.includes(k)), "no allowed kind is forbidden");
 assert.deepEqual([...themeKitMenuStyles], ["bubbles", "panels"]);
 assert.deepEqual([...themeKitOccasionKinds], ["holiday", "release", "sport", "season", "evergreen"]);
 assert.equal(themeKitQuest2Budget.coreBytes, 8 * MiB);
@@ -47,7 +53,7 @@ assert.equal(themeKitQuest2Budget.drawCalls, 80);
 assert.deepEqual({ ...themeKitQuest2Budget.heroAsset }, { triangles: 20_000, textureSize: 2048, gpuBytes: 8 * MiB });
 assert.equal(themeKitQuest2Budget.frameMs, 13.9);
 assert.equal(themeKitQuest2Budget.themeMs, 3);
-for (const frozen of [themeKitVerbs, themeKitVerbDescriptions, themeKitVerbFallbacks, themeKitPlacements, themeKitMenuStyles, themeKitOccasionKinds, themeKitQuest2Budget, themeKitQuest2Budget.panorama, themeKitQuest2Budget.heroAsset, themeKitNameBlocklist]) {
+for (const frozen of [themeKitHudParts, themeKitForbiddenKinds, themeKitElementKinds, themeKitVerbs, themeKitVerbDescriptions, themeKitVerbFallbacks, themeKitPlacements, themeKitMenuStyles, themeKitOccasionKinds, themeKitQuest2Budget, themeKitQuest2Budget.panorama, themeKitQuest2Budget.heroAsset, themeKitNameBlocklist]) {
   assert.equal(Object.isFrozen(frozen), true);
 }
 assert.equal(subpath.isThemeKit, isThemeKit, "the subpath export and the root export are the same module");
@@ -121,6 +127,41 @@ rejects((k) => { k.elements[1].placement = "backdrop"; }, "elements[1].placement
 rejects((k) => { k.elements[1].reason = ""; }, "elements[1].reason");
 rejects((k) => { k.elements[1].id = k.elements[0].id; }, "is not unique");
 rejects((k) => { k.elements = []; }, "elements must list");
+
+// No humans or animals
+for (const kind of ["person", "human", "animal", "creature", "Animal"]) {
+  rejects((k) => { k.elements[2].kind = kind; }, "no humans or animals in any theme");
+}
+rejects((k) => { k.elements[2].kind = "robot"; }, "elements[2].kind must be one of");
+{
+  const kit = makeKit();
+  for (const e of kit.elements) delete e.kind;
+  assert.deepEqual(themeKitProblems(kit), [], "kind is optional");
+}
+
+// Gameplay HUD parts: required, no generic fallback
+rejects((k) => { delete k.hud; }, "missing key hud");
+rejects((k) => { k.hud = {}; }, "missing key hud.panel");
+for (const part of ["panel", "button", "timeline", "row", "pips"]) {
+  rejects((k) => { delete k.hud[part]; }, `missing key hud.${part}`);
+}
+rejects((k) => { delete k.hud.pips.glow; }, "missing key hud.pips.glow");
+rejects((k) => { k.hud.extra = k.hud.panel; }, "unknown key hud.extra");
+rejects((k) => { k.hud.row.shadow = 1; }, "unknown key hud.row.shadow");
+rejects((k) => { k.hud.panel.fill = "white"; }, "hud.panel.fill must be #RRGGBB or #RRGGBBAA");
+rejects((k) => { k.hud.button.ink = "#FFF"; }, "hud.button.ink");
+rejects((k) => { k.hud.timeline.stroke = "#0B3470C"; }, "hud.timeline.stroke");
+rejects((k) => { k.hud.panel.radius = -1; }, "hud.panel.radius");
+rejects((k) => { k.hud.row.fontSize = 0; }, "hud.row.fontSize");
+rejects((k) => { k.hud.pips.glow = "#FFD23F80"; }, "hud.pips.glow must be #RRGGBB or null");
+rejects((k) => { k.hud.panel.texture = ""; }, "hud.panel.texture");
+{
+  const kit = makeKit();
+  kit.hud.panel.texture = "assets/hud/frosted-panel.webp";
+  kit.hud.button.fill = "#FFD23F";
+  kit.hud.button.glow = null;
+  assert.deepEqual(themeKitProblems(kit), [], "texture is optional; alpha is optional; glow may be null");
+}
 
 // Environment
 rejects((k) => { k.environment.panorama[0].width = 8192; k.environment.panorama[0].height = 4096; }, "the quest tier must be at most 4096x2048");

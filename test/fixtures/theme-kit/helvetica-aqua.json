@@ -4,7 +4,11 @@
   "id": "helvetica-aqua",
   "name": "Helvetica Aqua",
   "themeVersion": "0.1.0",
-  "occasion": { "kind": "evergreen", "from": "2026-11-29", "to": "2099-12-31" },
+  "occasion": {
+    "kind": "evergreen",
+    "from": "2026-11-29",
+    "to": "2099-12-31"
+  },
   "minClient": "0.1.0",
   "viewpoint": {
     "panoramaEyeHeight": 1.7,
@@ -12,15 +16,52 @@
   },
   "environment": {
     "panorama": [
-      { "tier": "quest", "url": "assets/sky-kloofendal48-upper.jpg", "width": 4096, "height": 2048, "bytes": 234395 }
+      {
+        "tier": "quest",
+        "url": "assets/sky-kloofendal48-upper.jpg",
+        "width": 4096,
+        "height": 2048,
+        "bytes": 234395
+      }
     ],
-    "sun": { "bearing": 214, "elevation": 46 }
+    "sun": {
+      "bearing": 214,
+      "elevation": 46
+    }
   },
   "elements": [
-    { "id": "sky-and-clouds", "placement": "skybox", "moves": false, "anchor": "panorama", "reason": "Upper hemisphere photo; clouds are static at this distance." },
-    { "id": "sea", "placement": "geometry", "moves": true, "anchor": "ground y = 0", "reason": "Water ripples and reflects the sky." },
-    { "id": "ripples-and-drops", "placement": "geometry", "moves": true, "anchor": "sea surface", "reason": "Effects attached to the water surface." },
-    { "id": "ambient-bubbles", "placement": "geometry", "moves": true, "anchor": "around the athlete, 2-6 m", "reason": "Poppable bubbles (verb pop)." }
+    {
+      "id": "sky-and-clouds",
+      "placement": "skybox",
+      "moves": false,
+      "anchor": "panorama",
+      "reason": "Upper hemisphere photo; clouds are static at this distance.",
+      "kind": "sky"
+    },
+    {
+      "id": "sea",
+      "placement": "geometry",
+      "moves": true,
+      "anchor": "ground y = 0",
+      "reason": "Water ripples and reflects the sky.",
+      "kind": "water"
+    },
+    {
+      "id": "ripples-and-drops",
+      "placement": "geometry",
+      "moves": true,
+      "anchor": "sea surface",
+      "reason": "Effects attached to the water surface.",
+      "kind": "effect"
+    },
+    {
+      "id": "ambient-bubbles",
+      "placement": "geometry",
+      "moves": true,
+      "anchor": "around the athlete, 2-6 m",
+      "reason": "Poppable bubbles (verb pop).",
+      "kind": "effect"
+    }
   ],
   "palette": {
     "sky": "#8DBDE6",
@@ -35,9 +76,70 @@
     "obstacle": "#D9435A",
     "receptor": "#F6F9FC"
   },
-  "typography": { "family": "TeX Gyre Heros", "weights": [400, 700], "url": "assets/fonts/texgyreheros.woff2", "licence": "GUST Font License" },
+  "typography": {
+    "family": "TeX Gyre Heros",
+    "weights": [
+      400,
+      700
+    ],
+    "url": "assets/fonts/texgyreheros.woff2",
+    "licence": "GUST Font License"
+  },
   "menuStyle": "bubbles",
-  "worldUi": { "menuDistance": [1.5, 2], "eyeHeight": 1.6, "textBacking": "mat", "minContrast": { "normal": 4.5, "large": 3 } },
+  "worldUi": {
+    "menuDistance": [
+      1.5,
+      2
+    ],
+    "eyeHeight": 1.6,
+    "textBacking": "mat",
+    "minContrast": {
+      "normal": 4.5,
+      "large": 3
+    }
+  },
+  "hud": {
+    "panel": {
+      "fill": "#F6F9FCB3",
+      "stroke": "#2EC9CF",
+      "ink": "#0B4566",
+      "radius": 0.04,
+      "fontSize": 0.05,
+      "glow": "#2EC9CF"
+    },
+    "button": {
+      "fill": "#FFD978",
+      "stroke": "#2EC9CF",
+      "ink": "#0B4566",
+      "radius": 0.03,
+      "fontSize": 0.045,
+      "glow": "#2EC9CF"
+    },
+    "timeline": {
+      "fill": "#F6F9FCB3",
+      "stroke": "#2EC9CF",
+      "ink": "#0B4566",
+      "radius": 0.01,
+      "fontSize": 0.035,
+      "glow": null
+    },
+    "row": {
+      "fill": "#F6F9FCB3",
+      "stroke": "#2EC9CF",
+      "ink": "#0B4566",
+      "radius": 0.02,
+      "fontSize": 0.04,
+      "glow": null
+    },
+    "pips": {
+      "fill": "#FFD978",
+      "stroke": "#2EC9CF",
+      "ink": "#0B4566",
+      "radius": 0.012,
+      "fontSize": 0.03,
+      "glow": "#2EC9CF"
+    }
+  },
   "gameplay": {
     "tokens": {
       "leftHandColor": "#2EC9CF",
@@ -47,7 +149,13 @@
       "receptorColor": "#F6F9FC"
     }
   },
-  "verbs": [{ "name": "pop", "version": 1, "fallback": "off" }],
+  "verbs": [
+    {
+      "name": "pop",
+      "version": 1,
+      "fallback": "off"
+    }
+  ],
   "budget": {
     "measured": {
       "coreBytes": 384395,
@@ -60,11 +168,26 @@
     }
   },
   "assets": [
-    { "url": "assets/sky-kloofendal48-upper.jpg", "bytes": 234395, "sha256": "0000000000000000000000000000000000000000000000000000000000000011", "tier": "core" },
-    { "url": "assets/fonts/texgyreheros.woff2", "bytes": 150000, "sha256": "0000000000000000000000000000000000000000000000000000000000000012", "tier": "core" }
+    {
+      "url": "assets/sky-kloofendal48-upper.jpg",
+      "bytes": 234395,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000011",
+      "tier": "core"
+    },
+    {
+      "url": "assets/fonts/texgyreheros.woff2",
+      "bytes": 150000,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000012",
+      "tier": "core"
+    }
   ],
   "provenance": {
-    "models": [{ "name": "Poly Haven Kloofendal 48d Partly Cloudy (photo HDRI)", "licence": "CC0-1.0" }],
+    "models": [
+      {
+        "name": "Poly Haven Kloofendal 48d Partly Cloudy (photo HDRI)",
+        "licence": "CC0-1.0"
+      }
+    ],
     "checklist": "pending",
     "reviewer": ""
   }

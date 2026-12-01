@@ -76,6 +76,26 @@ export const themeKitPanoramaTiers = Object.freeze(["quest", "desktop"]);
 /** @type {readonly ThemeKitAssetTier[]} */
 export const themeKitAssetTiers = Object.freeze(["core", "lazy"]);
 
+/**
+ * What a scene element is. Optional on each element.
+ * @typedef {"terrain" | "water" | "sky" | "structure" | "plant" | "prop" | "vehicle" | "effect" | "light"} ThemeKitElementKind
+ */
+/** @type {readonly ThemeKitElementKind[]} */
+export const themeKitElementKinds = Object.freeze(["terrain", "water", "sky", "structure", "plant", "prop", "vehicle", "effect", "light"]);
+
+/**
+ * Element kinds no theme may contain: no humans or animals, painted or modelled (uncanny valley,
+ * generation failures, and anything alive would need animation beyond Quest 2).
+ */
+export const themeKitForbiddenKinds = Object.freeze(["person", "human", "animal", "creature"]);
+
+/**
+ * Gameplay HUD parts every theme styles. There is no generic fallback.
+ * @typedef {"panel" | "button" | "timeline" | "row" | "pips"} ThemeKitHudPartName
+ */
+/** @type {readonly ThemeKitHudPartName[]} */
+export const themeKitHudParts = Object.freeze(["panel", "button", "timeline", "row", "pips"]);
+
 /** Palette colour names every manifest fills in. */
 export const themeKitPaletteNames = Object.freeze(/** @type {const} */ ([
   "sky", "ink", "accent", "panel", "panelInk", "cue", "leftHand", "rightHand", "guard", "obstacle", "receptor"
@@ -122,6 +142,19 @@ export const themeKitNameBlocklist = Object.freeze([
  * @property {boolean} moves Whether it moves (a moving element is never in the skybox).
  * @property {string} anchor Surface id or bearing/height it is attached to.
  * @property {string} reason Why this placement.
+ * @property {ThemeKitElementKind} [kind] What it is (never a person or animal).
+ */
+
+/**
+ * Style of one gameplay HUD part.
+ * @typedef {Object} ThemeKitHudPart
+ * @property {string} fill `#RRGGBB` or `#RRGGBBAA`.
+ * @property {string} stroke `#RRGGBB` or `#RRGGBBAA`.
+ * @property {string} ink Text and icon colour, `#RRGGBB` or `#RRGGBBAA`.
+ * @property {number} radius Corner radius (metres in world space, pixels on screen).
+ * @property {number} fontSize Font size (same unit as radius).
+ * @property {string | null} glow `#RRGGBB` glow colour, or null for none.
+ * @property {string} [texture] Optional texture URL.
  */
 
 /**
@@ -175,6 +208,7 @@ export const themeKitNameBlocklist = Object.freeze([
  * @property {{family: string, weights: readonly number[], url: string, licence: string}} typography
  * @property {ThemeKitMenuStyle} menuStyle
  * @property {{menuDistance: readonly [number, number], eyeHeight: number, textBacking: "panel" | "mat", minContrast: {normal: number, large: number}}} worldUi
+ * @property {Readonly<Record<ThemeKitHudPartName, ThemeKitHudPart>>} hud Styled gameplay HUD parts (required, no fallback).
  * @property {{tokens: Readonly<Record<string, string | number>>}} gameplay Gameplay theme tokens (names from `serializableThemeTokenNames`).
  * @property {readonly ThemeKitVerb[]} verbs
  * @property {{measured: ThemeKitMeasuredBudget}} budget
@@ -197,7 +231,7 @@ export const themeKitNameBlocklist = Object.freeze([
  * @property {Readonly<Record<string, "on" | ThemeKitVerbFallback>>} verbs Each manifest verb: on, or its fallback.
  */
 
-const manifestKeys = Object.freeze(["schema", "version", "id", "name", "themeVersion", "occasion", "minClient", "viewpoint", "environment", "elements", "palette", "typography", "menuStyle", "worldUi", "gameplay", "verbs", "budget", "assets", "provenance"]);
+const manifestKeys = Object.freeze(["schema", "version", "id", "name", "themeVersion", "occasion", "minClient", "viewpoint", "environment", "elements", "palette", "typography", "menuStyle", "worldUi", "hud", "gameplay", "verbs", "budget", "assets", "provenance"]);
 const measuredKeys = Object.freeze(["coreBytes", "totalBytes", "gpuTextureBytes", "triangles", "drawCalls", "frameMsQuest2", "heroAssets"]);
 
 /**
@@ -205,6 +239,11 @@ const measuredKeys = Object.freeze(["coreBytes", "totalBytes", "gpuTextureBytes"
  * @returns {boolean}
  */
 const isHexColor = (value) => typeof value === "string" && /^#[0-9A-Fa-f]{6}$/u.test(value);
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+const isHexColorAlpha = (value) => typeof value === "string" && /^#[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?$/u.test(value);
 /**
  * @param {unknown} value
  * @returns {boolean}
@@ -350,7 +389,8 @@ export function themeKitProblems(value) {
     const ids = new Set();
     m.elements.forEach((e, i) => {
       const path = `elements[${i}]`;
-      if (!checkKeys(problems, path, e, ["id", "placement", "moves", "anchor", "reason"])) return;
+      if (!isRecord(e)) { problems.push(`${path} must be an object`); return; }
+      checkKeys(problems, path, e, "kind" in e ? ["id", "placement", "moves", "anchor", "reason", "kind"] : ["id", "placement", "moves", "anchor", "reason"]);
       if (!isNonEmptyString(e.id)) problems.push(`${path}.id must be a non-empty string`);
       else if (ids.has(e.id)) problems.push(`${path}.id "${e.id}" is not unique`);
       ids.add(e.id);
@@ -358,6 +398,10 @@ export function themeKitProblems(value) {
       if (typeof e.moves !== "boolean") problems.push(`${path}.moves must be a boolean`);
       if (!isNonEmptyString(e.anchor)) problems.push(`${path}.anchor must name a surface or bearing/height`);
       if (!isNonEmptyString(e.reason)) problems.push(`${path}.reason must explain the placement`);
+      if ("kind" in e) {
+        if (typeof e.kind === "string" && themeKitForbiddenKinds.includes(e.kind.toLowerCase())) problems.push(`${path} "${String(e.id)}" is a ${e.kind}: no humans or animals in any theme, painted or modelled`);
+        else if (!themeKitElementKinds.includes(/** @type {ThemeKitElementKind} */ (e.kind))) problems.push(`${path}.kind must be one of ${themeKitElementKinds.join(", ")}`);
+      }
       if (e.moves === true && e.placement === "skybox") problems.push(`${path} "${String(e.id)}" moves but is placed in the skybox: if it moves, it is not in the skybox (use geometry or impostor)`);
     });
   }
@@ -387,6 +431,23 @@ export function themeKitProblems(value) {
     if (checkKeys(problems, "worldUi.minContrast", w.minContrast, ["normal", "large"])) {
       if (!(isFiniteNumber(w.minContrast.normal) && w.minContrast.normal >= 4.5)) problems.push("worldUi.minContrast.normal must be at least 4.5");
       if (!(isFiniteNumber(w.minContrast.large) && w.minContrast.large >= 3)) problems.push("worldUi.minContrast.large must be at least 3");
+    }
+  }
+
+  if (checkKeys(problems, "hud", m.hud, themeKitHudParts)) {
+    for (const part of themeKitHudParts) {
+      const h = m.hud[part];
+      const path = `hud.${part}`;
+      if (h === undefined) continue;
+      if (!isRecord(h)) { problems.push(`${path} must be an object`); continue; }
+      checkKeys(problems, path, h, "texture" in h ? ["fill", "stroke", "ink", "radius", "fontSize", "glow", "texture"] : ["fill", "stroke", "ink", "radius", "fontSize", "glow"]);
+      for (const color of ["fill", "stroke", "ink"]) {
+        if (color in h && !isHexColorAlpha(h[color])) problems.push(`${path}.${color} must be #RRGGBB or #RRGGBBAA`);
+      }
+      if ("radius" in h && !(isFiniteNumber(h.radius) && h.radius >= 0)) problems.push(`${path}.radius must be a number >= 0`);
+      if ("fontSize" in h && !isPositive(h.fontSize)) problems.push(`${path}.fontSize must be a positive number`);
+      if ("glow" in h && h.glow !== null && !isHexColor(h.glow)) problems.push(`${path}.glow must be #RRGGBB or null`);
+      if ("texture" in h && !isNonEmptyString(h.texture)) problems.push(`${path}.texture must be a URL when present`);
     }
   }
 

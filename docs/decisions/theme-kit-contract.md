@@ -6,7 +6,7 @@ Status: accepted 2026-12-01 (plan `aerobeat-web-assembly/.plans/2026-12-01-theme
 
 Every theme ships one JSON manifest, `theme.json`, next to its menu theme module. The contract is `src/theme-kit-contracts.js` (`aerobeat/theme_kit`, version 1). `themeKitProblems(manifest)` lists every problem at once; `isThemeKit` and `assertThemeKit` wrap it. `themeKitSupport(manifest, client)` decides whether a client runs the theme and which verbs are on.
 
-The manifest holds: occasion and featured dates, `minClient`, the panorama viewpoint, the environment (panorama per quality tier, sun), one placement decision per scene element, palette, typography, menu style (`bubbles` or `panels`), world-space UI rules, gameplay tokens, verbs, measured Quest 2 budget numbers, every asset file, and art provenance.
+The manifest holds: occasion and featured dates, `minClient`, the panorama viewpoint, the environment (panorama per quality tier, sun), one placement decision per scene element, palette, typography, menu style (`bubbles` or `panels`), world-space UI rules, gameplay HUD styles, gameplay tokens, verbs, measured Quest 2 budget numbers, every asset file, and art provenance.
 
 Examples that validate: `test/fixtures/theme-kit/frutiger-aero.json` and `helvetica-aqua.json` (asset sizes and hashes are placeholders until the pipeline measures them).
 
@@ -23,6 +23,14 @@ The client refuses a theme only when it does not know the kit version or is olde
 ## Placement rule
 
 Every scene element is placed in the skybox, as real geometry, or as an impostor (a flat sprite or poster), with a reason. **If it moves, it is not in the skybox**: water, falling snow, fireworks and trains must be geometry or impostors. The validator refuses `moves: true` with `placement: "skybox"`. `viewpoint` records the panorama's camera height and a scale note, because frutiger-aero's painting was seen from about 10 m up while the athlete stands at 1.6 m.
+
+## No humans or animals
+
+No theme contains people or animals, painted or modelled: they risk the uncanny valley and generation failures, and anything alive would need animation beyond Quest 2. Each element may declare a `kind` (`themeKitElementKinds`: terrain, water, sky, structure, plant, prop, vehicle, effect, light). The validator refuses the kinds in `themeKitForbiddenKinds` (person, human, animal, creature). The pipeline reviewer still checks the panorama crops, because the validator only sees what the manifest declares.
+
+## Gameplay HUD parts
+
+`hud` is required. It styles the five gameplay HUD parts (`themeKitHudParts`): `panel`, `button`, `timeline`, `row` and `pips`. Each part gives `fill`, `stroke` and `ink` (`#RRGGBB` or `#RRGGBBAA`), `radius` and `fontSize` (metres in world space, pixels on screen), `glow` (`#RRGGBB` or null) and an optional `texture` URL. There is no generic fallback: a missing or partial `hud` is a problem.
 
 ## Budget
 
