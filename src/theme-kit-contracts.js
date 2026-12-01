@@ -192,7 +192,9 @@ export const themeKitPreviewLimits = Object.freeze({
  * Quest 2 budget: the floor every theme must fit. Bytes are binary megabytes (MiB).
  * - `coreBytes`/`totalBytes`: download of `core` assets and of all assets.
  * - `panorama`: largest Quest-tier equirect panorama.
- * - `gpuTextureBytes`, `triangles`, `drawCalls`: theme scenery.
+ * - `gpuTextureBytes`: theme scenery textures.
+ * - `triangles`, `drawCalls`: everything visible at once, menu included (theme scenery, menu target
+ *   meshes and any other runtime meshes in view), not only theme scenery.
  * - `heroAsset`: limits for any single prop.
  * - `frameMs`: theme scene + menu frame time on an emulated Quest 2 (72 Hz).
  * - `themeMs`: theme update + render time per frame.
@@ -321,8 +323,8 @@ export const themeKitNameBlocklist = Object.freeze([
  * @property {number} coreBytes Sum of `core` asset bytes.
  * @property {number} totalBytes Sum of all asset bytes.
  * @property {number} gpuTextureBytes
- * @property {number} triangles
- * @property {number} drawCalls
+ * @property {number} triangles Whole visible scene at once, menu included.
+ * @property {number} drawCalls Whole visible scene at once, menu included.
  * @property {number} frameMsQuest2 Theme scene + menu frame time on emulated Quest 2.
  * @property {readonly {id: string, triangles: number, textureSize: number}[]} heroAssets
  */

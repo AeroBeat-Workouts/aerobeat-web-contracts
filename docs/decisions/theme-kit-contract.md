@@ -95,7 +95,7 @@ Every styled slot gives `fill`, `stroke` and `ink` (`#RRGGBB` or `#RRGGBBAA`), `
 
 ## Budget
 
-Quest 2 is the floor (`themeKitQuest2Budget`): core download ≤ 8 MB, total ≤ 25 MB, Quest panorama ≤ 4096×2048, GPU textures ≤ 96 MB, ≤ 100k triangles, ≤ 80 draw calls, any single hero prop ≤ 20k triangles and a 2048² texture, frame time ≤ 13.9 ms on an emulated Quest 2, theme work ≤ 3 ms per frame. Budgets are binary megabytes. Any measured value over its limit is a problem. Asset bytes must add up to the measured `coreBytes` and `totalBytes`, so the download numbers cannot drift from the file list.
+Quest 2 is the floor (`themeKitQuest2Budget`): core download ≤ 8 MB, total ≤ 25 MB, Quest panorama ≤ 4096×2048, GPU textures ≤ 96 MB, ≤ 100k triangles, ≤ 80 draw calls, any single hero prop ≤ 20k triangles and a 2048² texture, frame time ≤ 13.9 ms on an emulated Quest 2, theme work ≤ 3 ms per frame. Budgets are binary megabytes. The triangle and draw-call limits cover the whole visible scene at once, menu included: theme scenery, menu target meshes and any other runtime meshes in view all count, not only theme scenery. GPU textures count the theme's scenery textures. Any measured value over its limit is a problem. Asset bytes must add up to the measured `coreBytes` and `totalBytes`, so the download numbers cannot drift from the file list.
 
 ## Preview image
 
