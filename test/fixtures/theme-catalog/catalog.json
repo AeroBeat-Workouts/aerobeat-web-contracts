@@ -1,0 +1,32 @@
+{
+  "schema": "aerobeat/theme_catalog",
+  "version": 1,
+  "themes": [
+    {
+      "id": "frutiger-aero",
+      "name": "Frutiger Aero",
+      "manifestUrl": "themes/frutiger-aero/theme.json",
+      "themeVersion": "0.2.0",
+      "occasion": { "kind": "evergreen", "from": "2026-11-30", "to": "2099-12-31" },
+      "menuStyle": "panels",
+      "previewUrl": "themes/frutiger-aero/preview.webp"
+    },
+    {
+      "id": "frutiger-aqua",
+      "name": "Frutiger Aqua",
+      "manifestUrl": "themes/frutiger-aqua/theme.json",
+      "themeVersion": "0.1.0",
+      "occasion": { "kind": "evergreen", "from": "2026-11-29", "to": "2099-12-31" },
+      "menuStyle": "bubbles"
+    },
+    {
+      "id": "winter-holidays",
+      "name": "Winter Holidays",
+      "manifestUrl": "themes/winter-holidays/theme.json",
+      "themeVersion": "0.1.0",
+      "occasion": { "kind": "holiday", "from": "2026-12-18", "to": "2027-01-01" },
+      "menuStyle": "panels",
+      "previewUrl": "themes/winter-holidays/preview.webp"
+    }
+  ]
+}

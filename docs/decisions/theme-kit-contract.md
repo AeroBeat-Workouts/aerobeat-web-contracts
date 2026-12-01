@@ -96,6 +96,24 @@ Quest 2 is the floor (`themeKitQuest2Budget`): core download ≤ 8 MB, total ≤
 
 `name` and `id` must not contain a word from `themeKitNameBlocklist` (case-insensitive, whole words). The list is a small seed. It catches obvious brand and franchise names. It does not replace the reviewer's trademark check.
 
+## Playlist themes and the paid-athlete picker (slice 6)
+
+Each playlist can name a theme, and a paid athlete can pick their own theme in settings. Bead `aerobeat-web-assembly-ieee`.
+
+**Theme catalog.** The picker and the client read one catalog, `aerobeat/theme_catalog` version 1: `{schema, version, themes: [{id, name, manifestUrl, themeVersion, occasion, menuStyle, previewUrl?}]}`. Each entry carries enough to list and preview a theme without downloading it; `manifestUrl` points at the theme's `theme.json`. Ids are kebab-case and unique, and names follow the generic-names rule. `themeCatalogProblems(catalog)` lists every problem; `isThemeCatalog` wraps it. Example: `test/fixtures/theme-catalog/catalog.json` (frutiger-aero, frutiger-aqua, winter-holidays). Who publishes the catalog (built into the client or served next to the themes) is the menu integration Lead's choice; the contract is the same either way.
+
+**Who may pick.** `isThemePickerTier(tier)` is true for `paid` and `admin`, the tiers `GET /v1/me` returns alongside `free` (service: `aerobeat-bsgen-service`; client view: `aerobeat-web-api`). Guests and `free` athletes cannot pick.
+
+**Resolution rule.** `resolvePlaylistTheme({playlistThemeId, athleteTier, athleteThemeId, catalog, defaultThemeId})` returns `{themeId, source, reason}`:
+
+1. A picker-tier athlete's own choice wins, if it is in the catalog (`source: "athlete"`).
+2. Otherwise the playlist's theme, if it is in the catalog (`source: "playlist"`).
+3. Otherwise the client's default theme (`source: "default"`). The default need not be in the catalog.
+
+A theme id that is not in the catalog (retired theme, typo, catalog not loaded) is skipped, never an error; `reason` says what was skipped. A free athlete's saved choice is ignored rather than deleted, so it returns if they upgrade. The function is pure: the client fetches `/v1/me`, the playlist and the catalog, and passes them in.
+
+**Playlist field.** These contracts do not define the playlist record. The playlist service owns it (`aerobeat-bsgen-service`, `src/domain/playlists.js`, typedef `Playlist`), and today it has only a free-text `theme` label (for example "Christmas mix") plus admin-only `themeNotes`. `playlistThemeFieldName` is `"themeId"`: the service adds an optional `themeId` (a catalog id) to the record, accepts it on the admin playlist routes, and returns it in the athlete view (`publicPlaylist` in `src/api/handler.js`). The `theme` label stays as it is.
+
 ## Relation to the menu theme contract
 
 This slice does not change `aerobeat/menu_theme` (still version 2). Menu theme contract version 3, agreed separately with the menu themes Lead, will make the theme module report its manifest `id` and generalise `ctx.addPoppable` into the verb hook.

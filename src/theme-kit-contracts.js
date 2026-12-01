@@ -783,3 +783,153 @@ export function themeKitSupport(manifest, client) {
   }
   return Object.freeze({ run: reason === null, reason, verbs: Object.freeze(verbs) });
 }
+
+/* ------------------------------------------------------------------------------------------ */
+/* Theme catalog, playlist theme link and the paid-athlete override (plan slice 6).           */
+/* ------------------------------------------------------------------------------------------ */
+
+/** Schema ID of the theme catalog the settings picker reads. */
+export const themeCatalogSchema = "aerobeat/theme_catalog";
+/** Current theme catalog version. */
+export const themeCatalogVersion = 1;
+
+/**
+ * Name of the optional playlist field that names a theme by catalog id. The playlist record is
+ * owned by the playlist service (`aerobeat-bsgen-service`, `src/domain/playlists.js`), not by
+ * these contracts; that service adds the field and returns it to athletes. It is separate from
+ * the service's existing free-text `theme` label.
+ */
+export const playlistThemeFieldName = "themeId";
+
+/**
+ * Athlete tiers (from `GET /v1/me` `tier`) that may pick their own theme in settings. The
+ * service's tiers are `free`, `paid` and `admin`; `admin` gets every paid feature.
+ * @type {readonly string[]}
+ */
+export const themePickerTiers = Object.freeze(["paid", "admin"]);
+
+/**
+ * One theme the picker can offer. Enough to list and preview it without downloading the theme;
+ * `manifestUrl` points at its `aerobeat/theme_kit` manifest (`theme.json`).
+ * @typedef {Object} ThemeCatalogEntry
+ * @property {string} id Stable kebab-case theme id (the manifest's `id`).
+ * @property {string} name Display name (generic-names rule).
+ * @property {string} manifestUrl URL of the theme's `theme.json`.
+ * @property {string} themeVersion Theme release (the manifest's `themeVersion`).
+ * @property {{kind: ThemeKitOccasionKind, from: string, to: string}} occasion Featured dates (ISO `YYYY-MM-DD`).
+ * @property {ThemeKitMenuStyle} menuStyle
+ * @property {string} [previewUrl] Optional preview image URL for the picker.
+ */
+
+/**
+ * @typedef {Object} ThemeCatalog
+ * @property {"aerobeat/theme_catalog"} schema
+ * @property {1} version
+ * @property {readonly ThemeCatalogEntry[]} themes Unique ids, in the order the picker shows them.
+ */
+
+/**
+ * @typedef {Object} ResolvedPlaylistTheme
+ * @property {string} themeId The theme to show.
+ * @property {"athlete" | "playlist" | "default"} source Which rule chose it.
+ * @property {string} reason Plain-language why (for logs and tests).
+ */
+
+const catalogKeys = Object.freeze(["schema", "version", "themes"]);
+const catalogEntryKeys = Object.freeze(["id", "name", "manifestUrl", "themeVersion", "occasion", "menuStyle"]);
+
+/**
+ * Lists every problem with a theme catalog. An empty list means it satisfies the contract.
+ * @param {unknown} value
+ * @returns {string[]}
+ */
+export function themeCatalogProblems(value) {
+  if (!isRecord(value)) return ["catalog must be an object"];
+  /** @type {string[]} */
+  const problems = [];
+  for (const key of Object.keys(value)) if (!catalogKeys.includes(key)) problems.push(`unknown key ${key}`);
+  for (const key of catalogKeys) if (!(key in value)) problems.push(`missing key ${key}`);
+  if (value.schema !== themeCatalogSchema) problems.push(`schema must be "${themeCatalogSchema}"`);
+  if (value.version !== themeCatalogVersion) problems.push(`version must be ${themeCatalogVersion}`);
+  if (!Array.isArray(value.themes)) {
+    if ("themes" in value) problems.push("themes must be an array");
+    return problems;
+  }
+  /** @type {Set<string>} */
+  const seen = new Set();
+  value.themes.forEach((/** @type {unknown} */ entry, /** @type {number} */ i) => {
+    const path = `themes[${i}]`;
+    if (!isRecord(entry)) { problems.push(`${path} must be an object`); return; }
+    const keys = [...catalogEntryKeys, ...("previewUrl" in entry ? ["previewUrl"] : [])];
+    checkKeys(problems, path, entry, keys);
+    if (!(typeof entry.id === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(entry.id))) problems.push(`${path}.id must be kebab-case`);
+    else if (seen.has(entry.id)) problems.push(`${path}.id "${entry.id}" is listed twice`);
+    else seen.add(entry.id);
+    if (!isNonEmptyString(entry.name)) problems.push(`${path}.name must be a non-empty string`);
+    for (const field of /** @type {const} */ (["id", "name"])) {
+      const text = entry[field];
+      if (typeof text === "string") for (const word of themeKitBlockedNames(text)) problems.push(`${path}.${field} uses "${word}" (generic-names rule)`);
+    }
+    if (!isNonEmptyString(entry.manifestUrl)) problems.push(`${path}.manifestUrl must be a non-empty URL`);
+    if (!isNonEmptyString(entry.themeVersion)) problems.push(`${path}.themeVersion must be a non-empty string`);
+    if (checkKeys(problems, `${path}.occasion`, entry.occasion, ["kind", "from", "to"])) {
+      const o = entry.occasion;
+      if (!themeKitOccasionKinds.includes(/** @type {ThemeKitOccasionKind} */ (o.kind))) problems.push(`${path}.occasion.kind must be one of ${themeKitOccasionKinds.join(", ")}`);
+      if (!isIsoDate(o.from)) problems.push(`${path}.occasion.from must be an ISO date (YYYY-MM-DD)`);
+      if (!isIsoDate(o.to)) problems.push(`${path}.occasion.to must be an ISO date (YYYY-MM-DD)`);
+      if (isIsoDate(o.from) && isIsoDate(o.to) && String(o.from) > String(o.to)) problems.push(`${path}.occasion.from must not be after occasion.to`);
+    }
+    if (!themeKitMenuStyles.includes(/** @type {ThemeKitMenuStyle} */ (entry.menuStyle))) problems.push(`${path}.menuStyle must be one of ${themeKitMenuStyles.join(", ")}`);
+    if ("previewUrl" in entry && !isNonEmptyString(entry.previewUrl)) problems.push(`${path}.previewUrl must be a non-empty URL when present`);
+  });
+  return problems;
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is ThemeCatalog}
+ */
+export function isThemeCatalog(value) {
+  return themeCatalogProblems(value).length === 0;
+}
+
+/**
+ * Whether an athlete with this `GET /v1/me` tier may pick their own theme in settings.
+ * Guests (no tier) and `free` athletes cannot; unknown tiers cannot.
+ * @param {unknown} tier
+ * @returns {boolean}
+ */
+export function isThemePickerTier(tier) {
+  return typeof tier === "string" && themePickerTiers.includes(tier);
+}
+
+/**
+ * Picks the theme for a playlist. Pure; the caller supplies every input.
+ *
+ * 1. A picker-tier athlete's own choice wins when it is in the catalog.
+ * 2. Otherwise the playlist's `themeId`, when it is in the catalog.
+ * 3. Otherwise `defaultThemeId` (the client's built-in theme; it need not be in the catalog).
+ *
+ * A choice that is not in the catalog (removed theme, typo, catalog not loaded) is skipped, never
+ * an error. A free athlete's saved choice is kept by the caller but ignored here, so it comes
+ * back if they upgrade.
+ *
+ * @param {{playlistThemeId?: string | null, athleteTier?: string | null, athleteThemeId?: string | null, catalog: ThemeCatalog | null | undefined, defaultThemeId: string}} input
+ * @returns {ResolvedPlaylistTheme}
+ */
+export function resolvePlaylistTheme({ playlistThemeId, athleteTier, athleteThemeId, catalog, defaultThemeId }) {
+  const ids = new Set(isRecord(catalog) && Array.isArray(catalog.themes) ? catalog.themes.map((t) => t.id) : []);
+  const has = (/** @type {unknown} */ id) => typeof id === "string" && ids.has(id);
+  /** @type {string[]} */
+  const skipped = [];
+  if (isNonEmptyString(athleteThemeId)) {
+    if (!isThemePickerTier(athleteTier)) skipped.push(`athlete choice "${athleteThemeId}" ignored: tier ${athleteTier ?? "guest"} cannot pick themes`);
+    else if (has(athleteThemeId)) return Object.freeze({ themeId: athleteThemeId, source: "athlete", reason: `athlete (${athleteTier}) chose "${athleteThemeId}"` });
+    else skipped.push(`athlete choice "${athleteThemeId}" is not in the catalog`);
+  }
+  if (isNonEmptyString(playlistThemeId)) {
+    if (has(playlistThemeId)) return Object.freeze({ themeId: playlistThemeId, source: "playlist", reason: [`playlist names "${playlistThemeId}"`, ...skipped].join("; ") });
+    skipped.push(`playlist theme "${playlistThemeId}" is not in the catalog`);
+  }
+  return Object.freeze({ themeId: defaultThemeId, source: "default", reason: ["default theme", ...(skipped.length ? skipped : ["no athlete or playlist theme"])].join("; ") });
+}
