@@ -25,7 +25,7 @@ export const themeKitSchema = "aerobeat/theme_kit";
 export const themeKitVersion = 1;
 
 /**
- * @typedef {"pop" | "draw" | "launch"} ThemeKitVerbName
+ * @typedef {"pop" | "draw" | "launch" | "spin"} ThemeKitVerbName
  */
 
 /**
@@ -33,7 +33,7 @@ export const themeKitVersion = 1;
  * existing verb behaves bumps its version; new verbs are added with version 1.
  * @type {Readonly<Record<ThemeKitVerbName, number>>}
  */
-export const themeKitVerbs = Object.freeze({ pop: 1, draw: 1, launch: 1 });
+export const themeKitVerbs = Object.freeze({ pop: 1, draw: 1, launch: 1, spin: 1 });
 
 /**
  * What each registered verb means (version 1).
@@ -42,7 +42,8 @@ export const themeKitVerbs = Object.freeze({ pop: 1, draw: 1, launch: 1 });
 export const themeKitVerbDescriptions = Object.freeze({
   pop: "The athlete points at an ambient object and selects it; the theme gets onPop(point) once and the object is disabled until re-armed.",
   draw: "The athlete holds select and drags across a declared surface; the theme gets stroke points in surface coordinates (start, move, end).",
-  launch: "The athlete selects an empty patch of sky; the theme gets onLaunch(direction, point) once per press, rate limited."
+  launch: "The athlete selects an empty patch of sky; the theme gets onLaunch(direction, point) once per press, rate limited.",
+  spin: "grab a floating 3D object and spin it with a flick (inertia); mouse drag, touch drag, webcam wrist swipe, VR grip+move"
 });
 
 /**

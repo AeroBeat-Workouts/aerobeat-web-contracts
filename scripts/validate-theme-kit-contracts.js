@@ -35,7 +35,8 @@ const MiB = 1024 * 1024;
 // Constants
 assert.equal(themeKitSchema, "aerobeat/theme_kit");
 assert.equal(themeKitVersion, 1);
-assert.deepEqual({ ...themeKitVerbs }, { pop: 1, draw: 1, launch: 1 });
+assert.deepEqual({ ...themeKitVerbs }, { pop: 1, draw: 1, launch: 1, spin: 1 });
+assert.match(themeKitVerbDescriptions.spin, /spin it with a flick \(inertia\)/u);
 assert.deepEqual(Object.keys(themeKitVerbDescriptions), Object.keys(themeKitVerbs), "every registered verb is described");
 assert.deepEqual([...themeKitVerbFallbacks], ["off", "ambient"]);
 assert.deepEqual([...themeKitPlacements], ["skybox", "geometry", "impostor"]);
@@ -225,18 +226,26 @@ rejects((k) => { k.provenance.models = [{ name: "x" }]; }, "missing key provenan
 }
 
 // Capability check
-const allVerbs = { pop: 1, draw: 1, launch: 1 };
+const allVerbs = { pop: 1, draw: 1, launch: 1, spin: 1 };
 /** @param {Partial<import("../src/theme-kit-contracts.js").ThemeKitClient>} over */
 const client = (over = {}) => ({ clientVersion: "1.0.0", kitVersions: [1], verbs: allVerbs, ...over });
 const winter = { ...makeKit(), minClient: "1.0.0", verbs: [{ name: "pop", version: 1, fallback: /** @type {const} */ ("off") }, { name: "draw", version: 1, fallback: /** @type {const} */ ("off") }] };
 const newYear = { ...makeKit(), minClient: "1.0.0", verbs: [{ name: "pop", version: 1, fallback: /** @type {const} */ ("off") }, { name: "launch", version: 1, fallback: /** @type {const} */ ("ambient") }] };
 assert.deepEqual(themeKitProblems(winter), []);
 assert.deepEqual(themeKitProblems(newYear), []);
+const spinner = { ...makeKit(), minClient: "1.0.0", verbs: [{ name: "pop", version: 1, fallback: /** @type {const} */ ("off") }, { name: "spin", version: 1, fallback: /** @type {const} */ ("off") }] };
+// spin is a registered verb: a manifest using it validates.
+assert.deepEqual(themeKitProblems(spinner), []);
+rejects((k) => { k.verbs.push({ name: "spin", version: 2, fallback: "off" }); }, "newer than the registry's spin v1");
 
 // All verbs supported: runs with every verb on.
 assert.deepEqual(themeKitSupport(winter, client()), { run: true, reason: null, verbs: { pop: "on", draw: "on" } });
 // Client without draw: still runs; draw falls back to off.
 assert.deepEqual(themeKitSupport(winter, client({ verbs: { pop: 1 } })), { run: true, reason: null, verbs: { pop: "on", draw: "off" } });
+// spin supported: on. Client without spin (an older client): spin falls back, theme still runs.
+assert.deepEqual(themeKitSupport(spinner, client()), { run: true, reason: null, verbs: { pop: "on", spin: "on" } });
+assert.deepEqual(themeKitSupport(spinner, client({ verbs: { pop: 1, draw: 1, launch: 1 } })), { run: true, reason: null, verbs: { pop: "on", spin: "off" } });
+assert.equal(themeKitSupport({ ...spinner, verbs: [{ name: "spin", version: 1, fallback: "ambient" }] }, client({ verbs: { pop: 1 } })).verbs.spin, "ambient");
 // Client without launch: launch plays on its own (ambient).
 assert.deepEqual(themeKitSupport(newYear, client({ verbs: { pop: 1 } })), { run: true, reason: null, verbs: { pop: "on", launch: "ambient" } });
 // Client knows an older verb version only: fallback.

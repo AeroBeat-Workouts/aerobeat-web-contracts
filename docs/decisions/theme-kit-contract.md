@@ -16,7 +16,7 @@ The client must decide whether it can run a theme before downloading it: kit ver
 
 ## Verbs and the capability rule
 
-A verb is a small toy in the scene (`pop`, `draw`, `launch`). The registry `themeKitVerbs` gives each verb a version; changing how a verb behaves bumps it. Each manifest verb names a `fallback`: `off` (the toy is not there) or `ambient` (the theme plays the effect by itself).
+A verb is a small toy in the scene (`pop`, `draw`, `launch`, `spin`). `spin` lets the athlete grab a floating 3D object and spin it with a flick that keeps turning by inertia (mouse drag, touch drag, webcam wrist swipe, VR grip and move). The registry `themeKitVerbs` gives each verb a version; changing how a verb behaves bumps it. Each manifest verb names a `fallback`: `off` (the toy is not there) or `ambient` (the theme plays the effect by itself).
 
 The client refuses a theme only when it does not know the kit version or is older than `minClient`; it then shows its default theme and logs the reason. Every verb the client supports is on; every other verb uses its fallback. A theme is never refused because of a verb. The validator refuses verbs missing from the registry, versions newer than the registry and missing fallbacks.
 
@@ -47,5 +47,5 @@ This slice does not change `aerobeat/menu_theme` (still version 2). Menu theme c
 ## Not included
 
 - The budget meter and emulated Quest 2 run that fill `budget.measured` (plan slice 3).
-- Runtime verb input (`draw`, `launch`) in the menu runtime (plan slice 2).
+- Runtime verb input (`draw`, `launch`, `spin`) in the menu runtime (plan slice 2).
 - Device budget checks above Quest 2: every device gets the same theme for now.
