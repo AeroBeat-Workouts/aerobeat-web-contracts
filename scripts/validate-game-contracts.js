@@ -197,7 +197,7 @@ assert.equal(serviceIds.bodyGrid, "aero.input.body-grid");
 assert.equal(serviceIds.beatSaverVendor, "aero.vendor.beatsaver");
 assert.equal(serviceIds.contentAuthoring, "aero.content.authoring");
 assert.equal(eventNames.contentImportChanged, "aero:content:import-changed");
-assert.deepEqual(rulesetIds, ["flow_grid_v1", "flow_colliders_v1", "boxing_semantic_track_v1", "boxing_spatial_grid_v1", "boxing_collider_v1", "boxing_collider_knee_v1"]);
+assert.deepEqual(rulesetIds, ["flow_grid_v1", "flow_colliders_v1", "boxing_semantic_track_v1", "boxing_spatial_grid_v1", "boxing_collider_v1", "boxing_collider_knee_v1", "boxing_collider_vr_v1"]);
 for (const rulesetId of rulesetIds) assert.equal(isRulesetId(rulesetId), true);
 for (const invalidRulesetId of ["flow_colliders", "FLOW_COLLIDERS_V1", "flow-colliders-v1", " flow_colliders_v1", "boxing_collider", "BOXING_COLLIDER_V1", null]) {
   assert.equal(isRulesetId(invalidRulesetId), false, "ruleset aliases and non-string values reject");

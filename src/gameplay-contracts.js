@@ -11,7 +11,7 @@ import {
 import { isBodyGridAnchorSnapshot, isBodyGridCellEntry } from "./body-grid-contracts.js";
 
 /**
- * @typedef {"flow_grid_v1" | "flow_colliders_v1" | "boxing_semantic_track_v1" | "boxing_spatial_grid_v1" | "boxing_collider_v1" | "boxing_collider_knee_v1"} AeroRulesetId
+ * @typedef {"flow_grid_v1" | "flow_colliders_v1" | "boxing_semantic_track_v1" | "boxing_spatial_grid_v1" | "boxing_collider_v1" | "boxing_collider_knee_v1" | "boxing_collider_vr_v1"} AeroRulesetId
  */
 
 /**
@@ -515,7 +515,8 @@ export const rulesetIds = Object.freeze([
   "boxing_semantic_track_v1",
   "boxing_spatial_grid_v1",
   "boxing_collider_v1",
-  "boxing_collider_knee_v1"
+  "boxing_collider_knee_v1",
+  "boxing_collider_vr_v1"
 ]);
 
 /**
