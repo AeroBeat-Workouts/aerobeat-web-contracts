@@ -346,6 +346,9 @@ export const themeKitNameBlocklist = Object.freeze([
  * @property {{family: string, weights: readonly number[], url: string, licence: string}} typography
  * @property {ThemeKitMenuStyle} menuStyle
  * @property {{menuDistance: readonly [number, number], eyeHeight: number, textBacking: "panel" | "mat", minContrast: {normal: number, large: number}}} worldUi
+ * Every text label AND icon must sit on the theme's own contrast backing, inside its element.
+ * The backing follows the theme palette; white plates are Aqua's style, not a universal colour.
+ * The manifest validates the declared mode/contrast. Rendered backing and icon containment need scene review.
  * @property {ThemeKitHud} hud Styled gameplay HUD parts (required, no fallback; layout pending Derrick's approval).
  * @property {ThemeKitGameplay} gameplay Gameplay colours only; gameplay shapes are fixed.
  * @property {readonly ThemeKitVerb[]} verbs
