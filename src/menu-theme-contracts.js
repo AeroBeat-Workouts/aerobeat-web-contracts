@@ -259,6 +259,66 @@ export const menuArtKinds = Object.freeze(["info", "recommendation", "song", "la
  */
 
 /**
+ * Optional kit drawing tokens. Omitted values use the kit's neutral defaults.
+ * These strings describe appearance; the kit owns their rendering.
+ * @typedef {Object} MenuThemePartsTokens
+ * @property {Readonly<Record<string, string>>} [palette] Named colour strings.
+ * @property {string} [typeface] Font family.
+ * @property {string} [soft] Soft colour.
+ * @property {string} [hairline] Hairline colour.
+ * @property {string} [lockedOverlay] Locked overlay colour.
+ */
+
+/**
+ * The real menu context plus the kit's menu handle; engine objects stay unknown.
+ * @typedef {MenuThemeContext & {menu: unknown}} MenuThemePartsContext
+ */
+
+/**
+ * @typedef {Object} MenuThemePartOptions
+ * @property {unknown} inner Caller-owned entity beneath which appearance is attached.
+ * @property {"panel" | "pill" | "bubble" | "ring" | "plate"} kind Part shape.
+ * @property {number} w Width in design pixels.
+ * @property {number} h Height in design pixels.
+ * @property {number} corner Corner radius in design pixels.
+ * @property {number} order Draw order.
+ */
+
+/**
+ * @typedef {Object} MenuThemePartState
+ * @property {number} alpha Opacity.
+ * @property {number} hover Hover amount.
+ * @property {number} arm Hold progress.
+ * @property {number} flash Selection flash.
+ */
+
+/**
+ * Appearance only: layout, inputs and content textures remain kit-owned.
+ * @typedef {Object} MenuThemePartView
+ * @property {readonly [number, number]} plateSize Content plate width and height in design pixels.
+ * @property {(texture: unknown) => void} setTexture Shows a caller-owned texture.
+ * @property {(state: MenuThemePartState) => void} update Renders current interaction state.
+ * @property {(enabled: boolean) => void} setOverlay Shows or hides the locked overlay.
+ * @property {() => void} dispose Releases this view's appearance, not the caller's texture or root entity.
+ */
+
+/**
+ * One kit-owned supplier. It owns its materials and cached mesh references.
+ * @typedef {Object} MenuThemePartsSupplier
+ * @property {(options: MenuThemePartOptions) => MenuThemePartView} build Attaches one part's appearance.
+ * @property {() => void} dispose Releases supplier-owned resources after its views are disposed.
+ */
+
+/**
+ * Additive kit appearance, independent of required legacy target roles and HUD parts.
+ * Omitted create uses neutral kit geometry. An invalid supplied factory, its return
+ * value or a thrown error must fail at the runtime boundary, never silently fall back.
+ * @typedef {Object} MenuThemeParts
+ * @property {MenuThemePartsTokens} [tokens] Partial appearance overrides.
+ * @property {(ctx: MenuThemePartsContext) => MenuThemePartsSupplier} [create] Creates one supplier per kit.
+ */
+
+/**
  * @typedef {Object} MenuTheme
  * @property {"aerobeat/menu_theme"} schema Schema ID.
  * @property {2} version Contract version.
@@ -274,11 +334,12 @@ export const menuArtKinds = Object.freeze(["info", "recommendation", "song", "la
  * @property {MenuThemeArt} art Content drawings.
  * @property {Readonly<Record<MenuTargetRole, MenuTargetVisual>>} targets One visual per role.
  * @property {MenuThemeWrist} wrist Wrist marker (also the VR ray cursor).
+ * @property {MenuThemeParts} [parts] Optional kit appearance; omission uses neutral kit rendering.
  * @property {(ctx: MenuThemeContext, dt: number, ready: boolean) => void} update Per-frame global work (uniforms, effects); runs every frame.
  * @property {(ctx: MenuThemeContext, scene: {targets: readonly MenuTargetState[], wrists: readonly {entity: unknown, rim: number}[]}, on: boolean) => void} warmUp Draws every material once, invisibly, before the menu is ready (on), then restores (off).
  */
 
-const themeKeys = /** @type {const} */ (["schema", "version", "id", "name", "themeVersion", "palette", "typeface", "view", "motion", "load", "environment", "art", "targets", "wrist", "update", "warmUp"]);
+const themeKeys = /** @type {const} */ (["schema", "version", "id", "name", "themeVersion", "palette", "typeface", "view", "motion", "load", "environment", "art", "targets", "wrist", "parts", "update", "warmUp"]);
 const visualRequired = /** @type {const} */ (["build", "update", "setContent"]);
 
 /**
@@ -324,6 +385,40 @@ export function menuThemeProblems(value) {
       if (!isHexColor(color)) problems.push(`palette.${name} must be #RRGGBB`);
     }
     if (Object.keys(theme.palette).length === 0) problems.push("palette must name at least one colour");
+  }
+
+  const parts = theme.parts;
+  if (parts !== undefined) {
+    if (!isRecord(parts)) {
+      problems.push("parts must be an object");
+    } else {
+      for (const key of Object.keys(parts)) {
+        if (!["tokens", "create"].includes(key)) problems.push(`unknown key parts.${key}`);
+      }
+      if (parts.create !== undefined && typeof parts.create !== "function") problems.push("parts.create must be a function when present");
+      const tokens = parts.tokens;
+      if (tokens !== undefined) {
+        if (!isRecord(tokens)) {
+          problems.push("parts.tokens must be an object");
+        } else {
+          for (const key of Object.keys(tokens)) {
+            if (!["palette", "typeface", "soft", "hairline", "lockedOverlay"].includes(key)) problems.push(`unknown key parts.tokens.${key}`);
+          }
+          for (const key of ["typeface", "soft", "hairline", "lockedOverlay"]) {
+            if (tokens[key] !== undefined && !isNonEmptyString(tokens[key])) problems.push(`parts.tokens.${key} must be a non-empty string when present`);
+          }
+          if (tokens.palette !== undefined) {
+            if (!isRecord(tokens.palette)) {
+              problems.push("parts.tokens.palette must be a record of colour strings");
+            } else {
+              for (const [name, color] of Object.entries(tokens.palette)) {
+                if (!isNonEmptyString(color)) problems.push(`parts.tokens.palette.${name} must be a non-empty string`);
+              }
+            }
+          }
+        }
+      }
+    }
   }
 
   const view = theme.view;

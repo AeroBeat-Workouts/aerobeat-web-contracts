@@ -149,6 +149,57 @@ rejects((t) => { t.wrist = { build: noop }; }, "wrist");
   assert.equal(menuThemeProblems(theme).length, 2, "problems accumulate instead of stopping at the first");
 }
 
+// Optional kit parts remain additive to version 2. Validation never executes theme code.
+let factoryCalls = 0;
+/** @type {import("../src/menu-theme-contracts.js").MenuThemeParts} */
+const customParts = {
+  tokens: {
+    palette: Object.freeze({ ink: "#123456", accent: "rgba(255, 255, 255, 0.5)" }),
+    typeface: "Test Sans", soft: "#eeeeee", hairline: "#cccccc", lockedOverlay: "rgba(0, 0, 0, 0.5)"
+  },
+  create: (ctx) => {
+    factoryCalls += 1;
+    assert.ok(ctx.menu);
+    return {
+      build: (options) => ({
+        plateSize: [options.w, options.h], setTexture: noop, update: noop,
+        setOverlay: noop, dispose: noop
+      }),
+      dispose: noop
+    };
+  }
+};
+for (const parts of [{}, { tokens: {} }, { tokens: { palette: {} } }, { tokens: { soft: "#fff" } }, { create: customParts.create }, customParts]) {
+  const theme = { ...makeTheme(), parts };
+  assert.deepEqual(menuThemeProblems(theme), []);
+  assert.equal(isMenuTheme(theme), true);
+  assert.equal(assertMenuTheme(theme), theme);
+}
+assert.equal(factoryCalls, 0, "descriptor validation does not create engine resources");
+for (const parts of [null, [], false, "neutral"]) {
+  rejects((t) => { t.parts = parts; }, "parts must be an object");
+}
+for (const create of [null, false, 1, "create", {}]) {
+  rejects((t) => { t.parts = { create }; }, "parts.create must be a function");
+}
+rejects((t) => { t.parts = { build: noop }; }, "unknown key parts.build");
+for (const tokens of [null, [], "tokens"]) {
+  rejects((t) => { t.parts = { tokens }; }, "parts.tokens must be an object");
+}
+rejects((t) => { t.parts = { tokens: { unknown: "x" } }; }, "unknown key parts.tokens.unknown");
+for (const key of ["typeface", "soft", "hairline", "lockedOverlay"]) {
+  for (const value of [null, 1, ""]) {
+    rejects((t) => { t.parts = { tokens: { [key]: value } }; }, `parts.tokens.${key} must be a non-empty string`);
+  }
+}
+for (const palette of [null, [], "palette", { ink: 1 }, { ink: "" }]) {
+  rejects((t) => { t.parts = { tokens: { palette } }; }, "parts.tokens.palette");
+}
+// New parts cannot replace required visuals or become legacy roles.
+rejects((t) => { t.parts = customParts; t.targets = { ...t.targets, hero: undefined }; }, "targets.hero is required");
+rejects((t) => { t.parts = customParts; t.targets = { ...t.targets, panel: visual() }; }, "targets.panel is not a target role");
+rejects((t) => { t.parts = customParts; t.palette = { ink: "rgba(0,0,0,0.5)" }; }, "palette.ink must be #RRGGBB");
+
 // Target placement returned by a visual's build()
 assert.deepEqual(menuPlacementProblems({ depth: 6.2, position: [928, 380], hit: { width: 200, height: 200 } }, false), []);
 assert.deepEqual(menuPlacementProblems({ depth: 6.2, position: [470, 430], center: [800, 430], hit: { width: 500, height: 437, y: -12.5 } }, true), []);
