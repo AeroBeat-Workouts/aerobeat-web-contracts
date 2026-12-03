@@ -149,6 +149,16 @@ rejects((t) => { t.wrist = { build: noop }; }, "wrist");
   assert.equal(menuThemeProblems(theme).length, 2, "problems accumulate instead of stopping at the first");
 }
 
+// Public renderer-seam examples: corner is a flag, locked/accent are optional state.
+/** @type {import("../src/menu-theme-contracts.js").MenuThemePartOptions} */
+const partOptions = { inner: {}, kind: "panel", w: 320, h: 180, corner: true, order: 10 };
+/** @type {import("../src/menu-theme-contracts.js").MenuThemePartState} */
+const partState = { alpha: 1, hover: 0, arm: 0.25, flash: 0 };
+/** @type {import("../src/menu-theme-contracts.js").MenuThemePartState} */
+const accentedLockedState = { ...partState, locked: true, accent: true };
+assert.equal(partOptions.corner, true);
+assert.equal(accentedLockedState.arm, partState.arm, "accent floor is supplier-owned, not pre-applied by core");
+
 // Optional kit parts remain additive to version 2. Validation never executes theme code.
 let factoryCalls = 0;
 /** @type {import("../src/menu-theme-contracts.js").MenuThemeParts} */

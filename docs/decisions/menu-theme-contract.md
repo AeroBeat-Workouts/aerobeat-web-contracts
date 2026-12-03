@@ -48,17 +48,19 @@ The approved menu-kit extraction adds optional `parts` without changing `aerobea
 - `tokens`: optional `palette` (`Readonly<Record<string, string>>`), `typeface`, `soft`, `hairline` and `lockedOverlay`. Each supplied token is a non-empty string; palette entries are colour strings, not restricted to the legacy palette's opaque `#RRGGBB` format. Omitted values use neutral kit defaults. An empty token object or palette is valid.
 - `create(ctx)`: creates one kit-owned `{build(options), dispose()}` visual supplier. The context is the actual `MenuThemeContext` plus `menu`; `menu`, `app` and `pc` stay `unknown` at this contract boundary.
 
-`build({inner, kind, w, h, corner, order})` attaches appearance beneath the caller-owned `inner` entity. `kind` is `panel`, `pill`, `bubble`, `ring` or `plate`; dimensions and corner radius are in design pixels. It returns:
+`build({inner, kind, w, h, corner, order})` attaches appearance beneath the caller-owned `inner` entity. `kind` is `panel`, `pill`, `bubble`, `ring` or `plate`; `w` and `h` are dimensions in design pixels. `corner` is a boolean prominent corner flag, not a radius. It returns:
 
 ```js
 {
   plateSize: [width, height], // readonly content plate dimensions
   setTexture(texture),
-  update({alpha, hover, arm, flash}),
+  update({alpha, hover, arm, flash, locked, accent}), // locked/accent are optional booleans
   setOverlay(enabled),
   dispose()
 }
 ```
+
+`alpha`, `hover`, `arm` and `flash` are numbers. The core passes raw hold progress as `arm`, or resolves an explicit `part.progress` override before passing it. The supplier applies the accent progress floor when `accent` is enabled and preserves the approved locked tint when `locked` is enabled. `setOverlay(enabled)` controls the modal depth-test/depth-write override for the Premium modal; it does not control locked content tint.
 
 The supplier owns its materials and cached mesh references. Dispose each view before disposing the supplier. Neither disposal owns the caller's root entity or content texture. The shared kit owns layout, native targets and input, selection callbacks, content textures, show/hide motion and premium prompts. No shader parameters cross back into the core.
 

@@ -280,7 +280,7 @@ export const menuArtKinds = Object.freeze(["info", "recommendation", "song", "la
  * @property {"panel" | "pill" | "bubble" | "ring" | "plate"} kind Part shape.
  * @property {number} w Width in design pixels.
  * @property {number} h Height in design pixels.
- * @property {number} corner Corner radius in design pixels.
+ * @property {boolean} corner Prominent corner flag.
  * @property {number} order Draw order.
  */
 
@@ -288,8 +288,10 @@ export const menuArtKinds = Object.freeze(["info", "recommendation", "song", "la
  * @typedef {Object} MenuThemePartState
  * @property {number} alpha Opacity.
  * @property {number} hover Hover amount.
- * @property {number} arm Hold progress.
+ * @property {number} arm Raw hold progress, or explicit part.progress override resolved by the core.
  * @property {number} flash Selection flash.
+ * @property {boolean} [locked] Locked content tint.
+ * @property {boolean} [accent] Accent appearance; the supplier applies its accent progress floor.
  */
 
 /**
@@ -298,7 +300,7 @@ export const menuArtKinds = Object.freeze(["info", "recommendation", "song", "la
  * @property {readonly [number, number]} plateSize Content plate width and height in design pixels.
  * @property {(texture: unknown) => void} setTexture Shows a caller-owned texture.
  * @property {(state: MenuThemePartState) => void} update Renders current interaction state.
- * @property {(enabled: boolean) => void} setOverlay Shows or hides the locked overlay.
+ * @property {(enabled: boolean) => void} setOverlay Overrides depthTest/depthWrite for modal rendering (Premium modal), not locked content tint.
  * @property {() => void} dispose Releases this view's appearance, not the caller's texture or root entity.
  */
 
