@@ -6,6 +6,7 @@
  * @property {number} x Horizontal normalized camera/preview position from 0 to 1; upstream owns mirroring.
  * @property {number} y Vertical normalized camera/preview top-left position from 0 to 1.
  * @property {number} confidence Detector confidence from 0 to 1.
+ * @property {number} [z] Optional finite vendor-relative depth for cosmetic pose estimation, not metric/world depth or calibration/scoring authority. MediaPipe supplies it only on optional eye/mouth points; its existing thirteen body landmarks remain x/y/confidence-only. Extra face/depth fields must not enter uploaded/friend payloads outside the numeric ghost recording itself.
  */
 
 /**
