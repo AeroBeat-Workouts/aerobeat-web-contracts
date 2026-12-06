@@ -70,7 +70,7 @@ assert.deepEqual([...themeKitMenuStyles], ["bubbles", "panels"]);
 assert.deepEqual([...themeKitOccasionKinds], ["holiday", "release", "sport", "season", "evergreen"]);
 assert.equal(themeKitQuest2Budget.coreBytes, 8 * MiB);
 assert.equal(themeKitQuest2Budget.totalBytes, 25 * MiB);
-assert.deepEqual({ ...themeKitQuest2Budget.panorama }, { width: 4096, height: 2048 });
+assert.deepEqual({ ...themeKitQuest2Budget.panorama }, { width: 8192, height: 4096 });
 assert.equal(themeKitQuest2Budget.gpuTextureBytes, 96 * MiB);
 assert.equal(themeKitQuest2Budget.triangles, 100_000);
 assert.equal(themeKitQuest2Budget.drawCalls, 80);
@@ -222,7 +222,17 @@ rejects((k) => { k.hud.icons.skip = "builtin"; }, "unknown key hud.icons.skip");
 }
 
 // Environment
-rejects((k) => { k.environment.panorama[0].width = 8192; k.environment.panorama[0].height = 4096; }, "the quest tier must be at most 4096x2048");
+// Compressed 8k metadata may fit existing byte budgets; resolution is not a byte waiver.
+{
+  const k = makeKit(), p = k.environment.panorama[0];
+  const asset = k.assets.find((a) => a.url === p.url), delta = 4 * MiB - asset.bytes;
+  p.width = 8192; p.height = 4096; p.url = 'assets/sky/quest-8k.ktx2'; p.bytes = 4 * MiB;
+  asset.url = p.url; asset.bytes = p.bytes;
+  k.budget.measured.coreBytes += delta; k.budget.measured.totalBytes += delta;
+  assert.deepEqual(themeKitProblems(k), [], 'compressed 8k within unchanged byte budgets');
+}
+rejects((k) => { k.environment.panorama[0].width = 16384; k.environment.panorama[0].height = 8192; }, "the quest tier must be at most 8192x4096");
+rejects((k) => { k.environment.panorama[0].width = 8192; k.environment.panorama[0].height = 4096; k.budget.measured.gpuTextureBytes = 128 * MiB; }, "budget.measured.gpuTextureBytes");
 rejects((k) => { k.environment.panorama = [k.environment.panorama[1]]; }, "must include a quest tier");
 rejects((k) => { k.environment.sun.bearing = 360; }, "environment.sun.bearing");
 rejects((k) => { k.viewpoint.panoramaEyeHeight = 0; }, "viewpoint.panoramaEyeHeight");

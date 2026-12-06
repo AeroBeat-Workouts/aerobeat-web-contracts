@@ -202,7 +202,8 @@ export const themeKitPreviewLimits = Object.freeze({
 export const themeKitQuest2Budget = Object.freeze({
   coreBytes: 8 * MiB,
   totalBytes: 25 * MiB,
-  panorama: Object.freeze({ width: 4096, height: 2048 }),
+  // Compressed 8k skies are allowed; all download/GPU byte budgets stay unchanged.
+  panorama: Object.freeze({ width: 8192, height: 4096 }),
   gpuTextureBytes: 96 * MiB,
   triangles: 100_000,
   drawCalls: 80,
