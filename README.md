@@ -2,6 +2,10 @@
 
 Shared AeroBeat web contracts for service IDs, event names, custom element names, and cross-repo data shapes.
 
+## Theme textures
+
+The optional menu context `loadTexture(url, { repeat, mips })` returns a compressed texture or rejects so the theme can use its image fallback. Frutiger Aero alone has a 10 MiB core allowance for its V4d image and compressed sky. Other themes retain the 8 MiB core limit.
+
 ## Responsibility
 
 This repo is the first shared contract home for the web port. It defines stable names and documented shapes that other `@aerobeat/web-*` packages consume through public exports.

@@ -313,11 +313,21 @@ rejects((k) => { k.budget.measured.heroAssets[0].triangles = 20_001; }, "over th
 rejects((k) => { k.budget.measured.heroAssets[0].textureSize = 4096; }, "over the hero asset budget of 2048");
 rejects((k) => { k.budget.measured.coreBytes += 1; }, "does not match the core assets");
 rejects((k) => { k.budget.measured.totalBytes -= 1; }, "does not match the assets");
-rejects((k) => {
+// Aero keeps the V4d source beside its full-resolution compressed sky.
+{
+  const k = makeKit();
   k.assets[0].bytes = 9 * MiB;
   k.budget.measured.coreBytes = 9 * MiB + 180000 + 60000;
   k.budget.measured.totalBytes = 9 * MiB + 180000 + 60000 + 9800000;
-}, "budget.measured.coreBytes 9677184 is over the Quest 2 budget");
+  assertThemeKit(k);
+  k.id = "frutiger-aqua";
+  assert.ok(themeKitProblems(k).some(p => p.includes("budget.measured.coreBytes 9677184 is over")));
+}
+rejects((k) => {
+  k.assets[0].bytes = 10 * MiB;
+  k.budget.measured.coreBytes = 10 * MiB + 240000;
+  k.budget.measured.totalBytes = 10 * MiB + 240000 + 9800000;
+}, "over the Quest 2 budget of 10485760");
 rejects((k) => { k.assets[2].bytes = 22 * MiB; k.budget.measured.totalBytes = 3440000 + 22 * MiB; }, "budget.measured.totalBytes 26508672 is over the Quest 2 budget");
 rejects((k) => { k.assets[0].sha256 = "abc"; }, "assets[0].sha256 must be 64 hex");
 rejects((k) => { k.assets[0].tier = "eager"; }, "assets[0].tier");

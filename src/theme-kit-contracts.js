@@ -721,7 +721,7 @@ export function themeKitProblems(value) {
     const b = m.budget.measured;
     const q = themeKitQuest2Budget;
     /** @type {readonly [string, number][]} */
-    const limits = [["coreBytes", q.coreBytes], ["totalBytes", q.totalBytes], ["gpuTextureBytes", q.gpuTextureBytes], ["triangles", q.triangles], ["drawCalls", q.drawCalls], ["frameMsQuest2", q.frameMs]];
+    const limits = [["coreBytes", m.id === "frutiger-aero" ? 10 * MiB : q.coreBytes], ["totalBytes", q.totalBytes], ["gpuTextureBytes", q.gpuTextureBytes], ["triangles", q.triangles], ["drawCalls", q.drawCalls], ["frameMsQuest2", q.frameMs]];
     for (const [key, limit] of limits) {
       const n = b[key];
       const valid = key === "frameMsQuest2" ? isPositive(n) : isNonNegativeInteger(n);
