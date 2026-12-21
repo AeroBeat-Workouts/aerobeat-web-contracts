@@ -91,18 +91,27 @@ export function isEquipmentConfigIdentity(value) {
  * @type {WeakSet<object>}
  */
 const createdResolvedPoses = new WeakSet();
+/**
+ * Deeply frozen poses that passed isResolvedEquipmentPose (for example validated, frozen input
+ * clones). Their validity cannot change, so they are not re-validated. Unlike created poses their
+ * orientation is only normalized within tolerance, so createResolvedEquipmentPose still copies them.
+ * @type {WeakSet<object>}
+ */
+const verifiedResolvedPoses = new WeakSet();
 
 /** @param {unknown} value @returns {value is AeroResolvedEquipmentPose} */
 export function isResolvedEquipmentPose(value) {
-  if (typeof value === "object" && value !== null && createdResolvedPoses.has(value)) return true;
+  if (typeof value === "object" && value !== null && (createdResolvedPoses.has(value) || verifiedResolvedPoses.has(value))) return true;
   if (!hasExactKeys(value, ["role", "mode", "anchor", "scale", "orientation", "geometryIdentity", "configIdentity"])) return false;
   const roleValid = value.role === "left_wrist" || value.role === "right_wrist";
   const modeValid = value.mode === "flow" || value.mode === "boxing";
   const expectedGeometry = value.mode === "flow" ? saberCapsuleGeometry.identity : gloveObbGeometry.identity;
-  return roleValid && modeValid && isEquipmentVector3(value.anchor) &&
+  const valid = roleValid && modeValid && isEquipmentVector3(value.anchor) &&
     isFiniteNumber(value.scale) && value.scale > 0 &&
     isNormalizedEquipmentQuaternion(value.orientation) &&
     value.geometryIdentity === expectedGeometry && isEquipmentConfigIdentity(value.configIdentity);
+  if (valid && Object.isFrozen(value) && Object.isFrozen(value.anchor) && Object.isFrozen(value.orientation) && Object.isFrozen(value.configIdentity)) verifiedResolvedPoses.add(value);
+  return valid;
 }
 
 /** @param {unknown} value @returns {AeroEquipmentConfigIdentity} */
@@ -227,17 +236,24 @@ export function resolveBoxingEquipmentOrientation(input) {
  * @returns {AeroQuaternion}
  */
 export function slerpEquipmentQuaternionShortest(start, target, progress) {
-  const a = requireNormalizedQuaternion(start);
-  const originalB = requireNormalizedQuaternion(target);
+  return slerpNormalizedQuaternions(requireNormalizedQuaternion(start), requireNormalizedQuaternion(target), progress);
+}
+
+/**
+ * slerpEquipmentQuaternionShortest's exact arithmetic for quaternions already known to be
+ * normalized (validated inputs, or created poses' orientations).
+ * @param {AeroQuaternion} a @param {AeroQuaternion} originalB @param {number} progress @returns {AeroQuaternion}
+ */
+function slerpNormalizedQuaternions(a, originalB, progress) {
   if (!isFiniteNumber(progress) || progress < 0 || progress > 1) throw new RangeError("equipment_slerp_progress_invalid");
   let dot = a.x * originalB.x + a.y * originalB.y + a.z * originalB.z + a.w * originalB.w;
   const targetSign = dot < 0 ? -1 : 1;
   const b = { x: originalB.x * targetSign, y: originalB.y * targetSign, z: originalB.z * targetSign, w: originalB.w * targetSign };
   dot = Math.abs(dot);
-  if (progress === 0) return normalizeEquipmentQuaternion(a);
-  if (progress === 1) return normalizeEquipmentQuaternion(b);
+  if (progress === 0) return renormalizeQuaternion(a);
+  if (progress === 1) return renormalizeQuaternion(b);
   if (dot > SLERP_LINEAR_THRESHOLD) {
-    return normalizeEquipmentQuaternion({
+    return renormalizeQuaternion({
       x: a.x + progress * (b.x - a.x),
       y: a.y + progress * (b.y - a.y),
       z: a.z + progress * (b.z - a.z),
@@ -248,7 +264,7 @@ export function slerpEquipmentQuaternionShortest(start, target, progress) {
   const sinTheta = Math.sin(theta);
   const startWeight = Math.sin((1 - progress) * theta) / sinTheta;
   const targetWeight = Math.sin(progress * theta) / sinTheta;
-  return normalizeEquipmentQuaternion({
+  return renormalizeQuaternion({
     x: startWeight * a.x + targetWeight * b.x,
     y: startWeight * a.y + targetWeight * b.y,
     z: startWeight * a.z + targetWeight * b.z,
@@ -326,22 +342,89 @@ export function createResolvedEquipmentPose(input) {
   return pose;
 }
 
-/** @param {AeroQuaternion} quaternion @param {AeroVector3} vector @returns {AeroVector3} */
-function rotateVector(quaternion, vector) {
-  const q = requireNormalizedQuaternion(quaternion);
-  const tx = 2 * (q.y * vector.z - q.z * vector.y);
-  const ty = 2 * (q.z * vector.x - q.x * vector.z);
-  const tz = 2 * (q.x * vector.y - q.y * vector.x);
-  return Object.freeze({
-    x: cleanZero(vector.x + q.w * tx + (q.y * tz - q.z * ty)),
-    y: cleanZero(vector.y + q.w * ty + (q.z * tx - q.x * tz)),
-    z: cleanZero(vector.z + q.w * tz + (q.x * ty - q.y * tx))
+/**
+ * Trusted swept-judge interpolation between two known-valid poses (created, or frozen and
+ * already verified by isResolvedEquipmentPose), with a separately computed
+ * anchor. Bit-identical to the validated composition it replaces:
+ * `createResolvedEquipmentPose({ ...createResolvedEquipmentPose({ role, mode, anchor: lerp,
+ * scale: lerp, orientation: slerpEquipmentQuaternionShortest(...), geometryIdentity,
+ * configIdentity }), anchor })`. That composition normalizes the slerp result two more times
+ * and throws the same errors for a non-finite anchor or scale; only the redundant key and
+ * quaternion re-validation of values already validated or just built is skipped. Any other
+ * input takes the original validated composition.
+ * @param {AeroResolvedEquipmentPose} start
+ * @param {AeroResolvedEquipmentPose} target
+ * @param {number} progress Normalized progress in [0, 1].
+ * @param {Readonly<{x:number,y:number,z:number}>} anchor
+ * @returns {AeroResolvedEquipmentPose}
+ */
+export function interpolateResolvedEquipmentPoses(start, target, progress, anchor) {
+  if (!isKnownResolvedPose(start) || !isKnownResolvedPose(target)) {
+    const interpolated = createResolvedEquipmentPose({
+      role: start.role, mode: start.mode,
+      anchor: { x: start.anchor.x + (target.anchor.x - start.anchor.x) * progress, y: start.anchor.y + (target.anchor.y - start.anchor.y) * progress, z: start.anchor.z + (target.anchor.z - start.anchor.z) * progress },
+      scale: start.scale + (target.scale - start.scale) * progress,
+      orientation: slerpEquipmentQuaternionShortest(start.orientation, target.orientation, progress),
+      geometryIdentity: start.geometryIdentity, configIdentity: start.configIdentity
+    });
+    return createResolvedEquipmentPose({ ...interpolated, anchor });
+  }
+  const linearX = start.anchor.x + (target.anchor.x - start.anchor.x) * progress;
+  const linearY = start.anchor.y + (target.anchor.y - start.anchor.y) * progress;
+  const linearZ = start.anchor.z + (target.anchor.z - start.anchor.z) * progress;
+  const scale = start.scale + (target.scale - start.scale) * progress;
+  // Known poses' orientations already passed isNormalizedEquipmentQuaternion.
+  const slerped = slerpNormalizedQuaternions(start.orientation, target.orientation, progress);
+  if (!isFiniteNumber(linearX) || !isFiniteNumber(linearY) || !isFiniteNumber(linearZ) || !isFiniteNumber(scale) || !(scale > 0) ||
+      !isFiniteNumber(anchor.x) || !isFiniteNumber(anchor.y) || !isFiniteNumber(anchor.z)) throw new TypeError("resolved_equipment_pose_invalid");
+  const pose = Object.freeze({
+    role: start.role,
+    mode: start.mode,
+    anchor: Object.freeze({ x: anchor.x, y: anchor.y, z: anchor.z }),
+    scale,
+    orientation: renormalizeQuaternion(renormalizeQuaternion(slerped)),
+    geometryIdentity: start.geometryIdentity,
+    configIdentity: start.configIdentity
   });
+  createdResolvedPoses.add(pose);
+  return pose;
+}
+
+/** @param {object} pose */
+function isKnownResolvedPose(pose) { return createdResolvedPoses.has(pose) || verifiedResolvedPoses.has(pose); }
+
+/** normalizeEquipmentQuaternion's exact arithmetic and errors for an internal {x,y,z,w} record (its key check always passes). @param {AeroQuaternion} value @returns {AeroQuaternion} */
+function renormalizeQuaternion(value) {
+  if (!isFiniteNumber(value.x) || !isFiniteNumber(value.y) || !isFiniteNumber(value.z) || !isFiniteNumber(value.w)) throw new TypeError("equipment_quaternion_invalid");
+  const length = Math.hypot(value.x, value.y, value.z, value.w);
+  if (length === 0) throw new TypeError("equipment_quaternion_zero");
+  return canonicalizeNormalizedQuaternion({ x: value.x / length, y: value.y / length, z: value.z / length, w: value.w / length });
+}
+
+/**
+ * Rotate by a created pose's orientation. Every caller passes `pose.orientation` of a pose from
+ * createResolvedEquipmentPose, which already validated and normalized it, so it is not re-checked.
+ * @param {AeroQuaternion} q @param {AeroVector3} vector @returns {AeroVector3}
+ */
+function rotateVector(q, vector) {
+  return Object.freeze(rotateVectorUnfrozen(q, vector.x, vector.y, vector.z));
+}
+
+/** Same arithmetic as rotateVector, without the frozen result (internal intermediates only). @param {AeroQuaternion} q @param {number} x @param {number} y @param {number} z */
+function rotateVectorUnfrozen(q, x, y, z) {
+  const tx = 2 * (q.y * z - q.z * y);
+  const ty = 2 * (q.z * x - q.x * z);
+  const tz = 2 * (q.x * y - q.y * x);
+  return {
+    x: cleanZero(x + q.w * tx + (q.y * tz - q.z * ty)),
+    y: cleanZero(y + q.w * ty + (q.z * tx - q.x * tz)),
+    z: cleanZero(z + q.w * tz + (q.x * ty - q.y * tx))
+  };
 }
 
 /** @param {AeroResolvedEquipmentPose} pose @param {AeroVector3} local @returns {AeroVector3} */
 function transformPoint(pose, local) {
-  const rotated = rotateVector(pose.orientation, { x: local.x * pose.scale, y: local.y * pose.scale, z: local.z * pose.scale });
+  const rotated = rotateVectorUnfrozen(pose.orientation, local.x * pose.scale, local.y * pose.scale, local.z * pose.scale);
   return Object.freeze({ x: pose.anchor.x + rotated.x, y: pose.anchor.y + rotated.y, z: pose.anchor.z + rotated.z });
 }
 
@@ -427,7 +510,7 @@ export function resolveGloveCylinder(value, volume = {}) {
 /** @param {AeroVector3} start @param {AeroVector3} axis @param {number} length @param {number} radius @returns {AeroEquipmentColliderPart} */
 function colliderPart(start, axis, length, radius) {
   const end = Object.freeze({ x: start.x + axis.x * length, y: start.y + axis.y * length, z: start.z + axis.z * length });
-  if (![length, radius, radius * 2, ...Object.values(start), ...Object.values(end)].every(Number.isFinite)) throw new TypeError("collider_part_geometry_nonfinite");
+  if (!(Number.isFinite(length) && Number.isFinite(radius) && Number.isFinite(radius * 2) && Number.isFinite(start.x) && Number.isFinite(start.y) && Number.isFinite(start.z) && Number.isFinite(end.x) && Number.isFinite(end.y) && Number.isFinite(end.z))) throw new TypeError("collider_part_geometry_nonfinite");
   return Object.freeze({ start, end, radius, axis });
 }
 
